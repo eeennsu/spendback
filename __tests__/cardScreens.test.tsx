@@ -175,7 +175,7 @@ describe('홈의 카드 알림', () => {
     expect(await db.select().from(cardInbox)).toMatchObject([{ status: 'dismissed' }]);
   });
 
-  test('읽지 못한 알림은 직접 기록할 수 있다. 빈 입력 시트를 열고 알림을 치운다', async () => {
+  test('읽지 못한 알림은 직접 기록할 수 있다. 그 알림의 시트를 열고, 저장하기 전에는 알림을 남긴다', async () => {
     await notify('승인 거절 · 한도를 확인하세요');
     await mount(<HomeScreen />);
     const row = await screen.findByRole('button', { name: /^읽지 못한 알림/ });
@@ -188,8 +188,9 @@ describe('홈의 카드 알림', () => {
 
     answerAlert('기록');
     await fireEvent.press(row);
-    expect(mockNavigation.navigate).toHaveBeenCalledWith('Entry', {});
-    expect(await db.select().from(cardInbox)).toMatchObject([{ status: 'dismissed' }]);
+    const [inbox] = await db.select().from(cardInbox);
+    expect(mockNavigation.navigate).toHaveBeenCalledWith('Entry', { inboxId: inbox.id });
+    expect(inbox.status).toBe('pending');
   });
 });
 

@@ -234,7 +234,8 @@ function EntryForm({
 
   // 새 기록은 금액 칸에서 시작한다. 시트가 열리면 숫자 키패드가 바로 뜬다(DESIGN.md 4.3)
   useEffect(() => {
-    if (editingId === undefined && fixedItem === undefined && inbox === undefined) {
+    // 읽지 못한 카드 알림은 금액이 비어 금액 칸에서 시작한다
+    if (editingId === undefined && fixedItem === undefined && (!inbox || inbox.amount === null)) {
       const timer = setTimeout(() => amountRef.current?.focus(), 250);
       return () => clearTimeout(timer);
     }
@@ -471,6 +472,12 @@ function EntryForm({
             onChange={categoryId => categoryId !== undefined && set({ categoryId })}
             compact
           />
+          {inbox?.kind === 'unreadable' && (
+            // 금액과 가게를 원문을 보고 직접 넣는다
+            <Prose size='sm' tone='muted'>
+              {`알림 원문: ${inbox.text || inbox.title}`}
+            </Prose>
+          )}
           {inbox?.gateway && (
             <Prose size='sm' tone='muted'>
               결제대행사라 가게를 알 수 없어요

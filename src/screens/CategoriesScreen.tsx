@@ -34,6 +34,8 @@ export function CategoriesScreen() {
 
   const items: Item[] = tags ? lists.reasonTags : lists.categories.filter(c => c.type === type);
   const names = new Set(items.map(i => i.name));
+  // 카테고리는 입력에 하나는 남긴다. 다 끄면 새 기록을 저장할 수 없다(이유 태그는 고르지 않아도 된다)
+  const visible = items.filter(i => !i.hidden).length;
 
   return (
     <FormFrame>
@@ -58,6 +60,7 @@ export function CategoriesScreen() {
             <EditableRow
               key={item.id}
               item={item}
+              locked={!tags && !item.hidden && visible === 1}
               taken={name => name !== item.name && names.has(name)}
               onRename={name =>
                 mutate(db =>
@@ -96,11 +99,14 @@ export function CategoriesScreen() {
 
 function EditableRow({
   item,
+  locked,
   taken,
   onRename,
   onToggle,
 }: {
   item: Item;
+  /** 입력에 남은 마지막 카테고리라 끌 수 없다 */
+  locked: boolean;
   taken: (name: string) => boolean;
   onRename: (name: string) => Promise<unknown>;
   onToggle: () => Promise<unknown>;
@@ -140,7 +146,12 @@ function EditableRow({
             label='저장'
             size='sm'
             disabled={error !== ''}
-            onPress={() => void onRename(trimmed).then(() => setEditing(false))}
+            onPress={() =>
+              void onRename(trimmed).then(
+                () => setEditing(false),
+                e => console.error(e),
+              )
+            }
           />
           <Button
             label='취소'
@@ -168,8 +179,11 @@ function EditableRow({
       />
       <Switch
         value={!item.hidden}
-        onValueChange={() => void onToggle()}
-        accessibilityLabel={`${item.name} 입력에 보이기`}
+        disabled={locked}
+        onValueChange={() => void onToggle().catch(e => console.error(e))}
+        accessibilityLabel={
+          locked ? `${item.name} 입력에 보이기, 하나는 남겨야 해요` : `${item.name} 입력에 보이기`
+        }
       />
     </Row>
   );
@@ -178,6 +192,8 @@ function EditableRow({
 function AddRow({ label, onAdd }: { label: string; onAdd: (name: string) => Promise<string> }) {
   const [name, setName] = useState('');
   const [error, setError] = useState('');
+  // 두 번 눌러 같은 이름이 둘 생기지 않게 더하는 동안 버튼을 끈다
+  const [adding, setAdding] = useState(false);
   return (
     <Card className='gap-2'>
       <Label htmlFor='new-name'>{label}</Label>
@@ -192,11 +208,19 @@ function AddRow({ label, onAdd }: { label: string; onAdd: (name: string) => Prom
         />
         <Button
           label='추가'
-          disabled={!name.trim()}
+          disabled={!name.trim() || adding}
           onPress={async () => {
-            const result = await onAdd(name.trim());
-            setError(result);
-            if (!result) setName('');
+            setAdding(true);
+            try {
+              const result = await onAdd(name.trim());
+              setError(result);
+              if (!result) setName('');
+            } catch (e) {
+              console.error(e);
+              setError('추가하지 못했어요. 다시 눌러 주세요');
+            } finally {
+              setAdding(false);
+            }
           }}
         />
       </Stack>

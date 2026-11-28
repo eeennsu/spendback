@@ -182,6 +182,11 @@ describe('거래', () => {
       satisfaction: 'regret',
     });
     expect((await untaggedExpenses(db, '2026-10-01')).map(t => t.id)).toEqual([coffee]);
+
+    // 이미 있는 값은 덮지 않는다. lunch의 이유(1)는 그대로이고 coffee의 빈 이유만 채운다
+    await tagExpenses(db, [coffee, lunch], { reasonTagId: 3 });
+    expect((await getTransaction(db, coffee))?.reasonTagId).toBe(3);
+    expect((await getTransaction(db, lunch))?.reasonTagId).toBe(1);
   });
 
   test('같은 메모에 마지막으로 고른 카테고리', async () => {

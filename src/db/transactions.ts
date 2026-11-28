@@ -139,13 +139,26 @@ export function untaggedExpenses(db: Db, from: string, today?: string) {
     .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id));
 }
 
-/** 여러 지출에 이유·만족도를 한 번에 붙인다. 주지 않은 값은 그대로 둔다 */
+/**
+ * 여러 지출에 이유·만족도를 한 번에 붙인다(PRD 4.5). 비어 있는 칸만 채운다: 주지 않은 값과 이미 있는 값은 그대로 둔다
+ */
 export function tagExpenses(
   db: Db,
   ids: number[],
   tags: Partial<Pick<TransactionRow, 'reasonTagId' | 'satisfaction'>>,
 ) {
-  return db.update(transactions).set(tags).where(inArray(transactions.id, ids));
+  return db.transaction(async tx => {
+    if (tags.reasonTagId !== undefined)
+      await tx
+        .update(transactions)
+        .set({ reasonTagId: tags.reasonTagId })
+        .where(and(inArray(transactions.id, ids), isNull(transactions.reasonTagId)));
+    if (tags.satisfaction !== undefined)
+      await tx
+        .update(transactions)
+        .set({ satisfaction: tags.satisfaction })
+        .where(and(inArray(transactions.id, ids), isNull(transactions.satisfaction)));
+  });
 }
 
 /** 가장 이른 거래의 날짜. 회고의 비교 기준과 무지출일 계산에 쓴다(PRD 4.6). 기록이 없으면 undefined */

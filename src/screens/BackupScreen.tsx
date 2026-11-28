@@ -69,8 +69,14 @@ export function BackupScreen() {
       Files.deleteFile(next);
       throw error;
     }
-    if (!Files.moveFile(next, beforeImportPath())) throw new Error('한 벌을 옮기지 못했다');
+    // 가져오기는 이미 끝났다. 한 벌을 옮기지 못했다고 실패로 알리면 다시 가져오다 원래 기록 대신 가져온 기록을 한 벌로
+    // 남긴다. 성공으로 알리고 되돌리기만 없다고 쓴다
+    if (!Files.moveFile(next, beforeImportPath())) {
+      Files.deleteFile(next);
+      return false;
+    }
     setCanUndo(true);
+    return true;
   };
 
   const confirm = (title: string, body: string, action: () => Promise<string>) =>
@@ -94,26 +100,41 @@ export function BackupScreen() {
         '지금 기록을 이 파일로 바꿀까요?',
         `기록 ${transactions}건, 고정비 ${fixedCosts}개, 회고 ${retrospectives}개로 모두 바뀌어요. 지금 데이터는 한 벌 남겨 한 번 되돌릴 수 있어요.`,
         async () => {
-          await replace(backup);
-          return `기록 ${transactions}건을 가져왔어요`;
+          const kept = await replace(backup);
+          return kept
+            ? `기록 ${transactions}건을 가져왔어요`
+            : `기록 ${transactions}건을 가져왔어요. 되돌릴 한 벌은 남기지 못했어요`;
         },
       );
       return '';
     });
 
+  /**
+   * 한 벌은 지울 때까지 남는다. 오래 지나 되돌리면 그 뒤에 적은 기록이 사라지므로 한 벌을 만든 날과 기록 수, 지금 기록
+   * 수를 보이고 묻는다
+   */
   const undo = () =>
-    confirm(
-      '가져오기 전으로 되돌릴까요?',
-      '지금 기록이 가져오기 직전의 기록으로 바뀌어요.',
-      async () => {
-        const backup = parseBackup(await Files.readTextFile(beforeImportPath()));
-        await stopCardSuggestions();
-        await mutate(db => importBackup(db, backup));
-        Files.deleteFile(beforeImportPath());
-        setCanUndo(false);
-        return '가져오기 전으로 되돌렸어요';
-      },
-    );
+    run(async () => {
+      const backup = parseBackup(await Files.readTextFile(beforeImportPath()));
+      const saved = backupSummary(backup).transactions;
+      const now = backupSummary(await read(db => exportBackup(db))).transactions;
+      const at = new Date(backup.exportedAt);
+      const day = Number.isNaN(at.getTime())
+        ? '가져오기 직전'
+        : `${at.getMonth() + 1}월 ${at.getDate()}일`;
+      confirm(
+        '가져오기 전으로 되돌릴까요?',
+        `지금 기록 ${now}건이 ${day}에 남긴 기록 ${saved}건으로 바뀌어요. 가져온 뒤에 적은 기록은 사라져요.`,
+        async () => {
+          await stopCardSuggestions();
+          await mutate(db => importBackup(db, backup));
+          Files.deleteFile(beforeImportPath());
+          setCanUndo(false);
+          return '가져오기 전으로 되돌렸어요';
+        },
+      );
+      return '';
+    });
 
   return (
     <ScreenScroll>

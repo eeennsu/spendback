@@ -53,13 +53,25 @@ function BudgetForm({
   );
   const categorySum = Object.values(perCategory).reduce((n, v) => n + Number(v || 0), 0);
   const invalid = total === '' || Number(total) <= 0;
+  // 쓰는 동안 버튼을 끄고, 실패하면 이유를 상태 줄에 쓴다(입력 시트와 같다)
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const save = async () => {
-    if (invalid) return;
+    if (invalid || saving) return;
     const categoryBudgets = Object.entries(perCategory)
       .filter(([, value]) => Number(value) > 0)
       .map(([id, value]) => ({ categoryId: Number(id), amount: Number(value) }));
-    await mutate(db => setBudget(db, month, Number(total), categoryBudgets));
+    setSaving(true);
+    setFailed(false);
+    try {
+      await mutate(db => setBudget(db, month, Number(total), categoryBudgets));
+    } catch (error) {
+      console.error(error);
+      setSaving(false);
+      setFailed(true);
+      return;
+    }
     navigation.goBack();
   };
 
@@ -135,13 +147,19 @@ function BudgetForm({
       </ScrollView>
       <View className='px-4 pb-4 pt-3'>
         <View accessibilityLiveRegion='polite' collapsable={false}>
-          {invalid && (
-            <Text size='sm' tone='muted' className='pb-2'>
-              월 예산을 입력해 주세요
+          {(invalid || failed) && (
+            <Text size='sm' tone={failed ? 'danger' : 'muted'} className='pb-2'>
+              {failed ? '저장하지 못했어요. 다시 눌러 주세요' : '월 예산을 입력해 주세요'}
             </Text>
           )}
         </View>
-        <Button label='저장' size='lg' disabled={invalid} onPress={save} className='w-full' />
+        <Button
+          label='저장'
+          size='lg'
+          disabled={invalid || saving}
+          onPress={save}
+          className='w-full'
+        />
       </View>
     </FormFrame>
   );

@@ -69,7 +69,8 @@ export function CardInboxSection({ today }: { today: string }) {
             nameOf={nameOf}
             modelReady={modelReady}
             open={() => navigation.navigate('Entry', { inboxId: item.id })}
-            record={() => navigation.navigate('Entry', {})}
+            // 읽지 못한 알림도 그 알림의 시트로 연다. 저장해야 처리되고, 닫으면 알림이 남는다
+            record={() => navigation.navigate('Entry', { inboxId: item.id })}
           />
         ))}
       </View>
@@ -112,10 +113,7 @@ function InboxRow({
             { text: '그냥 닫기', style: 'cancel' },
             {
               text: '기록',
-              onPress: () => {
-                dismiss();
-                record();
-              },
+              onPress: record,
             },
             { text: '삭제', onPress: dismiss },
           ])

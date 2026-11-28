@@ -1,7 +1,7 @@
 import { Button, Input, Label, Stack, Text } from '@eeennsu/native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useNavigation } from '@react-navigation/native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native-css/components';
 
 import { toLocalDate } from '../domain/date';
@@ -29,6 +29,12 @@ export function HistoryFilterSheet() {
     return { ...filter, from: filter.from ?? range.from, to: filter.to ?? range.to };
   });
   const [picking, setPicking] = useState<'from' | 'to'>();
+  // 돋보기로 열었으니 바로 검색어를 친다. 시트가 올라온 뒤에 키보드를 띄운다(입력 시트의 금액 칸과 같다)
+  const searchRef = useRef<{ focus(): void; blur(): void }>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => searchRef.current?.focus(), 250);
+    return () => clearTimeout(timer);
+  }, []);
   if (!lists) return null;
 
   const set = (patch: Partial<HistoryFilterState>) => setDraft(d => ({ ...d, ...patch }));
@@ -78,6 +84,7 @@ export function HistoryFilterSheet() {
         <Stack className='gap-1'>
           <Label htmlFor='search'>검색어</Label>
           <Input
+            ref={searchRef}
             id='search'
             label='검색어'
             value={draft.text ?? ''}

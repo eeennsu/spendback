@@ -26,7 +26,7 @@ import {
   updateTransaction,
 } from '../db/transactions';
 import { addDays, toLocalDate } from '../domain/date';
-import { amountText, editAmount } from '../domain/entry';
+import { amountText, editAmount, relativeDate } from '../domain/entry';
 import {
   INSTALLMENT_MONTHS,
   installmentOver,
@@ -349,10 +349,8 @@ function EntryForm({
   const yesterday = addDays(today, -1);
   const dateChoice =
     values.date === today ? 'today' : values.date === yesterday ? 'yesterday' : 'other';
-  const otherLabel =
-    dateChoice === 'other'
-      ? `${Number(values.date.slice(5, 7))}월 ${Number(values.date.slice(8))}일`
-      : '다른 날';
+  // "내일"이나 "12월 5일". 해가 다르면(미리 적는 내년 날짜, 지난해 기록) 해를 붙인다
+  const otherLabel = dateChoice === 'other' ? relativeDate(values.date, today) : '다른 날';
   const summary = [
     values.reasonTagId !== null && tagOptions.find(t => t.value === values.reasonTagId)?.label,
     values.satisfaction !== null && SATISFACTION.find(s => s.value === values.satisfaction)?.label,

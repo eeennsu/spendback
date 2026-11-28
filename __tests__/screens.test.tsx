@@ -199,19 +199,26 @@ describe('홈', () => {
     await addTransaction(db, expense({ amount: 55000, isFixed: true, date: '2026-09-21' }));
     await addTransaction(db, expense({ type: 'income', categoryId: 12, amount: 3000000 }));
     await addTransaction(db, expense({ date: '2026-08-31' }));
+    // 오늘(24일) 뒤로 미리 적은 지출은 합계에서 빼고 예정으로 쓰며, 최근 지출에도 넣지 않는다
+    await addTransaction(
+      db,
+      expense({ amount: 70000, date: '2026-09-28', memo: '미리 적은 결제' }),
+    );
     useHistoryFilter.getState().showMonth('2026-08', '2026-09-24');
     await mount(<HomeScreen />);
 
     await fireEvent.press(
       await screen.findByRole('button', {
-        name: '이번 달 지출 64,500원, 변동비 9,500원, 고정비 55,000원, 수입 3,000,000원. 내역 보기',
+        name: '이번 달 지출 64,500원, 변동비 9,500원, 고정비 55,000원, 수입 3,000,000원, 예정 70,000원. 내역 보기',
       }),
     );
+    expect(screen.queryByText('미리 적은 결제')).toBeNull();
     expect(mockNavigation.navigate).toHaveBeenCalledWith('Tabs', { screen: 'History' });
     expect(useHistoryFilter.getState().filter.month).toBeUndefined();
   });
 
   test('10월부터 이유·만족도가 빈 지출이 있으면 몰아 고르는 화면으로 가는 줄이 있다', async () => {
+    jest.setSystemTime(new Date('2026-10-05T12:00:00'));
     await addTransaction(db, expense({ date: '2026-09-30' }));
     await mount(<HomeScreen />);
     expect(await screen.findByText('최근 지출')).toBeOnTheScreen();
@@ -224,6 +231,7 @@ describe('홈', () => {
       }),
     );
     expect(mockNavigation.navigate).toHaveBeenCalledWith('Tagging');
+    jest.setSystemTime(new Date('2026-09-24T12:00:00'));
   });
 
   test('첫 실행에는 예산을 정하라는 안내와 동작이 있다', async () => {
@@ -238,6 +246,9 @@ describe('홈', () => {
 
 describe('이유·만족도 고르기', () => {
   const apply = () => screen.getByRole('button', { name: /적용$/ });
+  // 몰아 고르기는 10월부터이고 오늘 뒤의 지출은 묻지 않아, 이 묶음의 오늘은 10월이다
+  beforeEach(() => jest.setSystemTime(new Date('2026-10-05T12:00:00')));
+  afterEach(() => jest.setSystemTime(new Date('2026-09-24T12:00:00')));
 
   test('여러 지출을 골라 고른 값만 한 번에 붙이고, 둘 다 채운 지출은 목록에서 빠진다', async () => {
     const coffee = await addTransaction(db, expense({ date: '2026-10-02', memo: '커피' }));

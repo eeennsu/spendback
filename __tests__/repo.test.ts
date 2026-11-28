@@ -30,6 +30,7 @@ import {
   getTransaction,
   lastCategoryForMemo,
   memoSuggestions,
+  lastRecordDate,
   recentExpenses,
   tagExpenses,
   untaggedExpenses,
@@ -112,6 +113,10 @@ describe('거래', () => {
     await addTransaction(db, expense({ type: 'income', categoryId: 12, date: '2026-09-25' }));
     expect((await recentExpenses(db)).map(t => t.amount)).toEqual([4500, 9500]);
     expect(await firstRecordDate(db)).toBe('2026-09-20');
+    // 오늘 뒤의 날짜로 미리 적은 지출은 최근 지출에 넣지 않는다
+    await addTransaction(db, expense({ date: '2026-09-30', amount: 70000 }));
+    expect((await recentExpenses(db, 5, '2026-09-25')).map(t => t.amount)).toEqual([4500, 9500]);
+    expect(await lastRecordDate(db)).toBe('2026-09-30');
   });
 
   test('필터는 기간·구분·카테고리·태그로 거른다', async () => {
@@ -325,6 +330,16 @@ describe('백업', () => {
     const again = await exportBackup(target);
     expect({ ...again, exportedAt: '' }).toEqual({ ...backup, exportedAt: '' });
     expect((await allFixedCosts(target))[0].name).toBe('휴대폰 요금');
+  });
+
+  test('옛 백업의 숨긴(해지한) 고정비 항목은 넣지 않고 연결된 거래는 고정비로 남긴다', async () => {
+    const backup = await exportBackup(await filled());
+    backup.fixedCosts[0] = { ...backup.fixedCosts[0], hidden: true };
+    const target = testDb();
+    await importBackup(target, backup);
+    expect((await allFixedCosts(target)).map(f => f.name)).not.toContain('휴대폰 요금');
+    const phone = (await exportBackup(target)).transactions.find(t => t.amount === 55000);
+    expect(phone).toMatchObject({ isFixed: true, fixedCostId: null });
   });
 
   test('다른 파일, 다른 버전, 깨진 기록을 알린다', async () => {

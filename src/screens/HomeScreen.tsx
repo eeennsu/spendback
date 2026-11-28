@@ -37,8 +37,8 @@ export function HomeScreen() {
       `${month}-01`,
       `${month}-${daysInMonth(month)}`,
     ),
-    recent: await recentExpenses(db),
-    untagged: (await untaggedExpenses(db, TAGGING_FROM)).length,
+    recent: await recentExpenses(db, 5, today),
+    untagged: (await untaggedExpenses(db, TAGGING_FROM, today)).length,
   }));
 
   useLayoutEffect(() => {
@@ -83,6 +83,7 @@ export function HomeScreen() {
         {data.monthTransactions.length > 0 && (
           <MonthTotal
             rows={data.monthTransactions}
+            today={today}
             onPress={() => {
               // 내역이 다른 달이나 조건을 보고 있으면 이 카드의 합계와 다르다
               useHistoryFilter.getState().reset();
@@ -245,21 +246,32 @@ export function HomeScreen() {
   );
 }
 
-type MonthRow = { type: 'expense' | 'income'; amount: number; isFixed: boolean };
+type MonthRow = { type: 'expense' | 'income'; amount: number; isFixed: boolean; date: string };
 
 /**
  * 이번 달 지출 합계(DESIGN.md 4.2). 내역 위의 합계와 같은 값이라 고정비를 넣는다. 위 예산의 사용액은 변동비만이라
  * 변동비와 고정비로 나눠 적어 두 숫자가 이어지게 한다. 카드 전체가 이번 달 내역을 여는 버튼이다
  */
-function MonthTotal({ rows, onPress }: { rows: MonthRow[]; onPress: () => void }) {
+function MonthTotal({
+  rows,
+  today,
+  onPress,
+}: {
+  rows: MonthRow[];
+  today: string;
+  onPress: () => void;
+}) {
+  // 오늘 뒤의 날짜로 미리 적은 지출은 아직 쓰지 않았다. 남은 예산과 같이 합계에서 빼고 "예정"으로 따로 쓴다
   const sum = (pick: (row: MonthRow) => boolean) =>
     rows.filter(pick).reduce((n, row) => n + row.amount, 0);
-  const expense = sum(r => r.type === 'expense');
-  const fixed = sum(r => r.type === 'expense' && r.isFixed);
-  const income = sum(r => r.type === 'income');
+  const expense = sum(r => r.type === 'expense' && r.date <= today);
+  const fixed = sum(r => r.type === 'expense' && r.isFixed && r.date <= today);
+  const income = sum(r => r.type === 'income' && r.date <= today);
+  const planned = sum(r => r.type === 'expense' && r.date > today);
   const detail = [
     ...(fixed > 0 ? [`변동비 ${formatWon(expense - fixed)}`, `고정비 ${formatWon(fixed)}`] : []),
     ...(income > 0 ? [`수입 ${formatWon(income)}`] : []),
+    ...(planned > 0 ? [`예정 ${formatWon(planned)}`] : []),
   ];
   return (
     <Pressable

@@ -42,6 +42,12 @@ describe('relativeDate', () => {
     expect(relativeDate('2026-09-22', '2026-10-02')).toBe('9월 22일');
     expect(relativeDate('2025-12-31', '2026-01-02')).toBe('2025년 12월 31일');
   });
+
+  test('미리 적은 날짜는 내일, 그 뒤는 날짜이고 내년이면 해를 붙인다', () => {
+    expect(relativeDate('2026-10-03', '2026-10-02')).toBe('내일');
+    expect(relativeDate('2026-10-10', '2026-10-02')).toBe('10월 10일');
+    expect(relativeDate('2027-01-05', '2026-12-30')).toBe('2027년 1월 5일');
+  });
 });
 
 describe('groupByDate', () => {

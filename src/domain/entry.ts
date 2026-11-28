@@ -35,10 +35,11 @@ export function editAmount(previous: string, next: string) {
   return digits.slice(0, AMOUNT_DIGITS);
 }
 
-/** "오늘", "어제", 그 전은 "9월 22일"(올해가 아니면 "2025년 9월 22일") */
+/** "오늘", "어제", "내일", 나머지는 "9월 22일"(올해가 아니면 "2025년 9월 22일") */
 export function relativeDate(date: string, today: string) {
   if (date === today) return '오늘';
   if (date === addDays(today, -1)) return '어제';
+  if (date === addDays(today, 1)) return '내일';
   const day = `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일`;
   return date.slice(0, 4) === today.slice(0, 4) ? day : `${date.slice(0, 4)}년 ${day}`;
 }

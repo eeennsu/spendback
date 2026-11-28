@@ -258,8 +258,19 @@ export async function importBackup(db: Db, backup: Backup) {
     await tx.delete(categories);
     await insertAll(backup.categories, rows => tx.insert(categories).values(rows));
     await insertAll(backup.reasonTags, rows => tx.insert(reasonTags).values(rows));
-    await insertAll(backup.fixedCosts, rows => tx.insert(fixedCosts).values(rows));
-    await insertAll(backup.transactions, rows => tx.insert(transactions).values(rows));
+    // 해지는 이제 삭제라(0007) 옛 백업의 숨긴 고정비 항목은 넣지 않는다. 넣으면 목록에 안 보여 지울 수도 없다.
+    // 그 항목에 연결된 거래는 고정비로 남기고 연결만 끊는다
+    const removed = new Set(backup.fixedCosts.filter(f => f.hidden).map(f => f.id));
+    await insertAll(
+      backup.fixedCosts.filter(f => !removed.has(f.id)),
+      rows => tx.insert(fixedCosts).values(rows),
+    );
+    await insertAll(
+      backup.transactions.map(t =>
+        t.fixedCostId !== null && removed.has(t.fixedCostId) ? { ...t, fixedCostId: null } : t,
+      ),
+      rows => tx.insert(transactions).values(rows),
+    );
     await insertAll(backup.budgets, rows => tx.insert(budgets).values(rows));
     await insertAll(backup.retrospectives, rows => tx.insert(retrospectives).values(rows));
   });

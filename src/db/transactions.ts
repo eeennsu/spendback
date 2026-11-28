@@ -109,12 +109,12 @@ export function filterTransactions(db: Db, filter: HistoryFilter) {
     .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id));
 }
 
-/** 홈의 최근 지출 */
-export function recentExpenses(db: Db, limit = 5) {
+/** 홈의 최근 지출. 오늘 뒤의 날짜로 미리 적은 지출은 아직 쓰지 않아 뺀다(today를 주면) */
+export function recentExpenses(db: Db, limit = 5, today?: string) {
   return db
     .select()
     .from(transactions)
-    .where(eq(transactions.type, 'expense'))
+    .where(and(eq(transactions.type, 'expense'), today ? lte(transactions.date, today) : undefined))
     .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id))
     .limit(limit);
 }
@@ -122,7 +122,7 @@ export function recentExpenses(db: Db, limit = 5) {
 /**
  * 이유나 만족도가 빈 변동비 지출(PRD 4.5 몰아 고르기). 회고가 둘을 변동비에서만 쓰므로 고정비는 뺀다. 최근 날짜 먼저
  */
-export function untaggedExpenses(db: Db, from: string) {
+export function untaggedExpenses(db: Db, from: string, today?: string) {
   return db
     .select()
     .from(transactions)
@@ -131,6 +131,8 @@ export function untaggedExpenses(db: Db, from: string) {
         eq(transactions.type, 'expense'),
         eq(transactions.isFixed, false),
         gte(transactions.date, from),
+        // 미리 적은 지출은 아직 쓰지 않아 이유·만족도를 묻지 않는다
+        today ? lte(transactions.date, today) : undefined,
         or(isNull(transactions.reasonTagId), isNull(transactions.satisfaction)),
       ),
     )

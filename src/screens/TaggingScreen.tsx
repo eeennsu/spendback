@@ -23,7 +23,7 @@ export function TaggingScreen() {
   const { height } = useWindowDimensions();
   const today = useToday();
   const lists = useLists();
-  const rows = useQuery('tagging', db => untaggedExpenses(db, TAGGING_FROM));
+  const rows = useQuery(`tagging:${today}`, db => untaggedExpenses(db, TAGGING_FROM, today));
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [reasonTagId, setReasonTagId] = useState<number>();
   const [satisfaction, setSatisfaction] = useState<Satisfaction>();

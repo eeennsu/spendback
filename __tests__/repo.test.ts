@@ -16,6 +16,7 @@ import {
   allCategories,
   allFixedCosts,
   categoryNameTaken,
+  isDuplicateName,
   setCategoryHidden,
 } from '../src/db/lists';
 import { saveRetrospective } from '../src/db/retrospectives';
@@ -335,6 +336,22 @@ describe('백업', () => {
     const again = await exportBackup(target);
     expect({ ...again, exportedAt: '' }).toEqual({ ...backup, exportedAt: '' });
     expect((await allFixedCosts(target))[0].name).toBe('휴대폰 요금');
+  });
+
+  test('옛 백업에 겹친 카테고리 이름이 있으면 뒤에 id를 붙여 넣는다', async () => {
+    const backup = await exportBackup(await filled());
+    const copy = { ...backup.categories[0], id: 999, sortOrder: 999 };
+    backup.categories.push(copy);
+    const target = testDb();
+    await importBackup(target, backup);
+    const names = (await exportBackup(target)).categories.map(c => c.name);
+    expect(names).toContain(`${copy.name} (999)`);
+  });
+
+  test('같은 이름의 카테고리는 DB가 막고 화면이 알릴 수 있는 오류다', async () => {
+    const db = testDb();
+    const error = await addCategory(db, 'expense', '식비').catch((e: unknown) => e);
+    expect(isDuplicateName(error)).toBe(true);
   });
 
   test('옛 백업의 숨긴(해지한) 고정비 항목은 넣지 않고 연결된 거래는 고정비로 남긴다', async () => {

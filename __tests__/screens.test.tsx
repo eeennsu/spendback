@@ -7,8 +7,9 @@ import { registerGlobalCss } from '../jest/css';
 import { db } from '../src/db';
 import { setBudget } from '../src/db/budgets';
 import { addFixedCost, addInstallment, renameCategory } from '../src/db/lists';
-import { budgets, fixedCosts, transactions } from '../src/db/schema';
+import { budgets, categories, fixedCosts, transactions } from '../src/db/schema';
 import { type TransactionInput, addTransaction } from '../src/db/transactions';
+import { CategoriesScreen } from '../src/screens/CategoriesScreen';
 import { EntrySheet } from '../src/screens/EntrySheet';
 import { FixedCostsScreen } from '../src/screens/FixedCostsScreen';
 import { HistoryScreen } from '../src/screens/HistoryScreen';
@@ -48,6 +49,7 @@ jest.mock('@react-navigation/native', () => ({
   useScrollToTop: jest.fn(),
   // 홈의 카드 알림 추천은 화면이 보일 때 돈다(src/screens/CardInboxSection.tsx). 내비게이터 밖이라 부르지 않는다
   useFocusEffect: jest.fn(),
+  useRoute: () => ({ name: 'Categories' }),
 }));
 
 const BRAND = '#206fea';
@@ -682,5 +684,28 @@ describe('내역', () => {
     );
     expect(await screen.findByText('편의점 커피')).toBeOnTheScreen();
     expect(screen.queryByText('점심 순대국')).toBeNull();
+  });
+});
+
+describe('카테고리', () => {
+  test('입력에 남은 마지막 지출 카테고리는 끌 수 없다', async () => {
+    await mutate(d =>
+      d.update(categories).set({ hidden: true }).where(eq(categories.type, 'expense')),
+    );
+    await mutate(d =>
+      d.update(categories).set({ hidden: false }).where(eq(categories.name, '식비')),
+    );
+    try {
+      await mount(<CategoriesScreen />);
+      const last = await screen.findByLabelText('식비 입력에 보이기, 하나는 남겨야 해요');
+      expect(last.props.accessibilityState ?? { disabled: last.props.disabled }).toMatchObject({
+        disabled: true,
+      });
+      expect(screen.getByLabelText('배달 입력에 보이기')).toBeOnTheScreen();
+    } finally {
+      // 되돌리는 쓰기가 화면을 다시 그리지 않게 먼저 내린다
+      await act(() => screen.unmount());
+      await mutate(d => d.update(categories).set({ hidden: false }));
+    }
   });
 });

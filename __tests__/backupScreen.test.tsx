@@ -124,6 +124,26 @@ test('바꾸면 교체 직전 데이터를 한 벌 남기고 한 번 되돌릴 �
   expect(disk.has(SNAPSHOT)).toBe(false);
 });
 
+test('되돌리기는 지금 기록 수와 한 벌의 기록 수를 보이고, 가져온 뒤에 적은 기록이 사라진다고 묻는다', async () => {
+  await importFile(await fileWith(['잘못 고른 파일', '그 뒤에 적은 기록']));
+  await tap('가져오기 전으로 되돌리기');
+  const [title, body] = jest.mocked(Alert.alert).mock.calls.at(-1) ?? [];
+  expect(title).toBe('가져오기 전으로 되돌릴까요?');
+  expect(body).toMatch(
+    /^지금 기록 2건이 \d+월 \d+일에 남긴 기록 1건으로 바뀌어요\. 가져온 뒤에 적은 기록은 사라져요\.$/,
+  );
+});
+
+test('가져온 뒤 한 벌을 옮기지 못해도 가져오기는 성공으로 알리고 되돌리기는 두지 않는다', async () => {
+  files.moveFile.mockReturnValueOnce(false);
+  await importFile(await fileWith(['새 기록']));
+  expect(await memos()).toEqual(['새 기록']);
+  expect(
+    screen.getByText('기록 1건을 가져왔어요. 되돌릴 한 벌은 남기지 못했어요'),
+  ).toBeOnTheScreen();
+  expect(screen.queryByText('가져오기 전으로 되돌리기')).toBeNull();
+});
+
 test('한 벌을 쓰지 못하면 가져오지 않는다', async () => {
   files.writeTextFile.mockRejectedValueOnce(new Error('ENOSPC'));
   await importFile(await fileWith(['새것']));

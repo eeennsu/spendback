@@ -137,6 +137,17 @@ export async function removeInstallment(db: Writer, id: number) {
   if (item) await removeFixedCost(db, id);
 }
 
+/** DB의 이름 고유 인덱스(0008)에 걸린 쓰기 오류인가. 화면은 "같은 이름이 있어요"로 알린다 */
+export function isDuplicateName(error: unknown): boolean {
+  // drizzle은 드라이버 오류를 "Failed query"로 감싸고 원래 오류를 cause에 둔다
+  for (let e = error, depth = 0; e != null && depth < 5; depth++) {
+    if (/UNIQUE constraint failed/i.test(String((e as { message?: string }).message ?? e)))
+      return true;
+    e = (e as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
 /** 이름이 같은 항목이 이미 있는가. 같은 종류(지출·수입) 안에서만 본다 */
 export async function categoryNameTaken(db: Db, type: CategoryRow['type'], name: string) {
   const row = await db

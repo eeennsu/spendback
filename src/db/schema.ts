@@ -28,22 +28,31 @@ const PAYMENT_METHODS = ['card', 'cash', 'transfer'] as const;
 /** 카드 알림의 카테고리 추천(PRD 4.9). exact는 전에 적은 가맹점(코드), llm은 검색 + LLM이다 */
 const SUGGESTION_SOURCES = ['exact', 'llm'] as const;
 
-export const categories = sqliteTable('categories', {
-  id: id(),
-  type: text('type', { enum: TX_TYPES }).notNull(),
-  name: text('name').notNull(),
-  sortOrder: integer('sort_order').notNull(),
-  hidden: hidden(),
-  isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
-});
+/** 이름은 같은 종류(지출 · 수입) 안에서 하나다. 같으면 입력의 칩을 가를 수 없다(0008) */
+export const categories = sqliteTable(
+  'categories',
+  {
+    id: id(),
+    type: text('type', { enum: TX_TYPES }).notNull(),
+    name: text('name').notNull(),
+    sortOrder: integer('sort_order').notNull(),
+    hidden: hidden(),
+    isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
+  },
+  t => [uniqueIndex('categories_type_name').on(t.type, t.name)],
+);
 
-export const reasonTags = sqliteTable('reason_tags', {
-  id: id(),
-  name: text('name').notNull(),
-  sortOrder: integer('sort_order').notNull(),
-  hidden: hidden(),
-  isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
-});
+export const reasonTags = sqliteTable(
+  'reason_tags',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    sortOrder: integer('sort_order').notNull(),
+    hidden: hidden(),
+    isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
+  },
+  t => [uniqueIndex('reason_tags_name').on(t.name)],
+);
 
 export const fixedCosts = sqliteTable(
   'fixed_costs',

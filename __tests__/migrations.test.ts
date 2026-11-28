@@ -101,3 +101,27 @@ test('해지해 숨긴 고정비 항목은 지우고 연결된 거래는 고정�
     { is_fixed: 1, fixed_cost_id: 2 },
   ]);
 });
+
+test('겹친 카테고리 · 이유 태그 이름은 뒤에 id를 붙여 가른 뒤 같은 이름을 막는다(0008)', () => {
+  const db = new DatabaseSync(':memory:');
+  const all = Object.values(migrations.migrations);
+  for (const sql of all.slice(0, 8)) db.exec(sql);
+  db.exec(
+    `INSERT INTO categories (id, type, name, sort_order) VALUES (100, 'expense', '식비', 99)`,
+  );
+  db.exec(`INSERT INTO categories (id, type, name, sort_order) VALUES (101, 'income', '식비', 99)`);
+  db.exec(`INSERT INTO reason_tags (id, name, sort_order) VALUES (100, '충동', 99)`);
+  db.exec(all[8]);
+  expect(names(db, "SELECT name FROM categories WHERE name LIKE '식비%' ORDER BY id")).toEqual([
+    '식비',
+    '식비 (100)',
+    '식비',
+  ]);
+  expect(names(db, "SELECT name FROM reason_tags WHERE name LIKE '충동%' ORDER BY id")).toEqual([
+    '충동',
+    '충동 (100)',
+  ]);
+  expect(() =>
+    db.exec(`INSERT INTO categories (type, name, sort_order) VALUES ('expense', '식비', 100)`),
+  ).toThrow(/UNIQUE constraint failed/);
+});

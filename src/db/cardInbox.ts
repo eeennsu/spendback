@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNotNull, lt, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 
 import type { Db } from '.';
 import { cardInbox, fixedCosts, transactions } from './schema';
@@ -46,14 +46,21 @@ export function pruneInbox(db: Db, before: number) {
 }
 
 /**
- * 이 시각보다 먼저 받은 대기 중인 항목을 넘긴 것으로 바꾼다. 지우지 않고 처리한 항목으로 남겨 같은 알림을 다시 받지
+ * 이 시각보다 먼저 받은 대기 중인 항목을 넘긴 것으로 바꾼다(거래와 짝지은 취소는 뺀다). 지우지 않고 처리한 항목으로 남겨 같은 알림을 다시 받지
  * 않는다(그 뒤 pruneInbox가 지운다). 바꾼 수를 돌려준다
  */
 export async function expireInbox(db: Db, before: number) {
   const rows = await db
     .update(cardInbox)
     .set({ status: 'dismissed' })
-    .where(and(eq(cardInbox.status, 'pending'), lt(cardInbox.postedAt, before)))
+    .where(
+      and(
+        eq(cardInbox.status, 'pending'),
+        lt(cardInbox.postedAt, before),
+        // 짝지은 취소는 남긴다. 넘기면 취소된 결제가 지출로 남는다. 확인하거나 "기록 두기"로만 처리한다
+        or(ne(cardInbox.kind, 'cancel'), isNull(cardInbox.pairedTransactionId)),
+      ),
+    )
     .returning({ id: cardInbox.id });
   return rows.length;
 }

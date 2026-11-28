@@ -7,6 +7,7 @@ import {
   addCategory,
   addReasonTag,
   categoryNameTaken,
+  isDuplicateName,
   renameCategory,
   renameReasonTag,
   setCategoryHidden,
@@ -88,7 +89,13 @@ export function CategoriesScreen() {
             ) {
               return '같은 이름이 있어요';
             }
-            await mutate(db => (tags ? addReasonTag(db, name) : addCategory(db, type, name)));
+            try {
+              await mutate(db => (tags ? addReasonTag(db, name) : addCategory(db, type, name)));
+            } catch (error) {
+              // 화면의 확인과 쓰기 사이에 같은 이름이 들어왔다. DB 인덱스가 막는다
+              if (isDuplicateName(error)) return '같은 이름이 있어요';
+              throw error;
+            }
             return '';
           }}
         />
@@ -113,6 +120,7 @@ function EditableRow({
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(item.name);
+  const [failed, setFailed] = useState('');
   const input = useRef<{ focus(): void; blur(): void }>(null);
   // 연필을 누른 손이 떨어진 뒤에 포커스해야 키보드가 뜬다(바로 하면 칸만 포커스되고 키보드가 안 떴다, 에뮬레이터)
   useEffect(() => {
@@ -122,6 +130,7 @@ function EditableRow({
   }, [editing]);
   const trimmed = name.trim();
   const error = !trimmed ? '이름을 입력해 주세요' : taken(trimmed) ? '같은 이름이 있어요' : '';
+  const shown = error || failed;
 
   if (editing) {
     return (
@@ -132,13 +141,16 @@ function EditableRow({
           id={`rename-${item.id}`}
           label={`${item.name} 새 이름`}
           value={name}
-          onValueChange={setName}
+          onValueChange={text => {
+            setName(text);
+            setFailed('');
+          }}
           size='lg'
           className='pl-4 pr-4'
         />
-        {error !== '' && (
+        {shown !== '' && (
           <Text size='sm' tone='danger'>
-            {error}
+            {shown}
           </Text>
         )}
         <Stack direction='row' className='gap-3'>
@@ -148,8 +160,16 @@ function EditableRow({
             disabled={error !== ''}
             onPress={() =>
               void onRename(trimmed).then(
-                () => setEditing(false),
-                e => console.error(e),
+                () => {
+                  setFailed('');
+                  setEditing(false);
+                },
+                e => {
+                  console.error(e);
+                  setFailed(
+                    isDuplicateName(e) ? '같은 이름이 있어요' : '바꾸지 못했어요. 다시 눌러 주세요',
+                  );
+                },
               )
             }
           />

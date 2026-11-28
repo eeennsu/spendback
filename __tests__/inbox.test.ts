@@ -126,6 +126,25 @@ describe('syncInbox', () => {
     expect((await rows(db)).map(r => r.merchant)).toEqual(['CU']);
   });
 
+  test('거래와 짝지은 취소는 일주일이 지나도 남고, 짝이 없는 취소는 넘긴다', async () => {
+    const db = testDb();
+    const old = NOW - 8 * 86_400_000;
+    await addTransaction(db, expense({ merchant: '스타벅스 역삼점', date: '2026-09-24' }));
+    await syncInbox(
+      db,
+      [
+        raw('취소 4,500원 09/25 14:30 스타벅스 역삼점', old),
+        raw('취소 9,000원 09/25 15:00 교보문고', old),
+      ],
+      old,
+    );
+    await expirePending(db, NOW);
+    expect((await rows(db)).map(r => [r.merchant, r.status])).toEqual([
+      ['스타벅스 역삼점', 'pending'],
+      ['교보문고', 'dismissed'],
+    ]);
+  });
+
   test('받은 지 일주일이 지난 대기 중인 알림은 넘긴 것으로 바꾸고 같은 알림을 다시 받지 않는다', async () => {
     const db = testDb();
     const eightDaysAgo = NOW - 8 * 86_400_000;

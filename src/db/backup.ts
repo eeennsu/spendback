@@ -239,6 +239,21 @@ async function insertAll<T>(rows: T[], insert: (chunk: T[]) => Promise<unknown>)
 }
 
 /** 전체 교체. 한 트랜잭션이라 중간에 실패하면 아무것도 바뀌지 않는다 */
+/** 같은 묶음(group) 안에서 이름이 겹치면 id가 작은 것을 두고 나머지 이름 뒤에 " (id)"를 붙인다 */
+function uniqueNames<T extends { id: number; name: string }>(rows: T[], group: (row: T) => string) {
+  const seen = new Set<string>();
+  return [...rows]
+    .sort((a, b) => a.id - b.id)
+    .map(row => {
+      const key = `${group(row)}\n${row.name}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        return row;
+      }
+      return { ...row, name: `${row.name} (${row.id})` };
+    });
+}
+
 export async function importBackup(db: Db, backup: Backup) {
   await db.transaction(async tx => {
     // 카드 알림 대기열은 백업 밖이라 남는다. 추천과 짝은 지금 기록의 카테고리·거래를 가리키므로 비워, 새 기록으로
@@ -256,8 +271,15 @@ export async function importBackup(db: Db, backup: Backup) {
     await tx.delete(budgets);
     await tx.delete(reasonTags);
     await tx.delete(categories);
-    await insertAll(backup.categories, rows => tx.insert(categories).values(rows));
-    await insertAll(backup.reasonTags, rows => tx.insert(reasonTags).values(rows));
+    // 이름은 하나여야 한다(0008). 옛 백업에 겹친 이름이 있으면 마이그레이션과 같이 먼저 것을 두고 뒤에 id를 붙인다
+    await insertAll(
+      uniqueNames(backup.categories, c => c.type),
+      rows => tx.insert(categories).values(rows),
+    );
+    await insertAll(
+      uniqueNames(backup.reasonTags, () => ''),
+      rows => tx.insert(reasonTags).values(rows),
+    );
     // 해지는 이제 삭제라(0007) 옛 백업의 숨긴 고정비 항목은 넣지 않는다. 넣으면 목록에 안 보여 지울 수도 없다.
     // 그 항목에 연결된 거래는 고정비로 남기고 연결만 끊는다
     const removed = new Set(backup.fixedCosts.filter(f => f.hidden).map(f => f.id));

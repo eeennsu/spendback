@@ -1,4 +1,4 @@
-import { Button, Label, Stack, Text } from '@eeennsu/native';
+import { Button, Input, Label, Stack, Text } from '@eeennsu/native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
@@ -15,8 +15,9 @@ import { Sheet } from '../ui/sheet';
 const md = (date: string) => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일`;
 
 /**
- * 내역 필터 시트(PRD 4.5, docs/DESIGN.md 4.4). 기간(월별 · 직접), 지출/수입, 카테고리, 이유 태그를 고르고
- * "적용"으로 내역에 건다. 어느 달을 볼지는 내역 위의 ‹ ›가 맡는다
+ * 내역 검색 시트(PRD 4.5, docs/DESIGN.md 4.4). 내역 헤더의 돋보기로 연다. 검색어(메모 · 가맹점 · 카테고리 이름),
+ * 기간(월별 · 전체 · 직접), 지출/수입, 카테고리, 이유 태그를 고르고 "검색"으로 내역에 건다. 어느 달을 볼지는 내역 위의
+ * ‹ ›가 맡는다
  */
 export function HistoryFilterSheet() {
   const navigation = useNavigation();
@@ -54,34 +55,56 @@ export function HistoryFilterSheet() {
   const from = draft.from ?? today;
   const to = draft.to ?? today;
 
+  const submit = () => {
+    const text = draft.text?.trim() || undefined;
+    const next = { ...draft, text };
+    apply(next.period === 'custom' ? next : { ...next, from: undefined, to: undefined });
+    navigation.goBack();
+  };
+
   const footer = (
-    <View className='px-6 pb-4 pt-3'>
-      <Button
-        label='적용'
-        size='lg'
-        className='w-full'
-        onPress={() => {
-          apply(draft.period === 'custom' ? draft : { ...draft, from: undefined, to: undefined });
-          navigation.goBack();
-        }}
-      />
+    <View className='px-6 pb-3 pt-2'>
+      <Button label='검색' icon='search' size='lg' className='w-full' onPress={submit} />
     </View>
   );
 
   return (
-    <Sheet title='필터' onClose={() => navigation.goBack()} footer={footer}>
-      <ScrollView className='shrink grow-0' contentContainerClassName='gap-6 px-6 pb-4 pt-2'>
+    <Sheet title='검색' onClose={() => navigation.goBack()} footer={footer}>
+      <ScrollView
+        className='shrink grow-0'
+        contentContainerClassName='gap-4 px-6 pb-3 pt-1'
+        keyboardShouldPersistTaps='handled'
+      >
+        <Stack className='gap-1'>
+          <Label htmlFor='search'>검색어</Label>
+          <Input
+            id='search'
+            label='검색어'
+            value={draft.text ?? ''}
+            onValueChange={text =>
+              // 검색어를 처음 넣으면 한 달이 아니라 모든 기록에서 찾는다. 기간은 아래에서 다시 고를 수 있다
+              set(
+                !draft.text && text && draft.period === 'month'
+                  ? { text, period: 'all' }
+                  : { text },
+              )
+            }
+            placeholder='메모, 가게, 카테고리'
+            className='pl-4 pr-4'
+          />
+        </Stack>
         <Choices
           label='기간'
           options={[
             { value: 'month', label: '월별' },
+            { value: 'all', label: '전체' },
             { value: 'custom', label: '직접' },
           ]}
           value={draft.period}
           onChange={period => period && set({ period })}
         />
         {draft.period === 'month' && (
-          <Prose size='sm' tone='muted' className='-mt-4'>
+          <Prose size='sm' tone='muted' className='-mt-3'>
             내역 위의 화살표로 달을 옮겨요
           </Prose>
         )}

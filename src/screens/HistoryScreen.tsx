@@ -4,7 +4,12 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { FlatList } from 'react-native';
 import { View } from 'react-native-css/components';
 
-import { type TransactionRow, filterTransactions, firstRecordDate } from '../db/transactions';
+import {
+  type TransactionRow,
+  filterTransactions,
+  firstRecordDate,
+  lastRecordDate,
+} from '../db/transactions';
 import { addMonths } from '../domain/date';
 import {
   categoryShares,
@@ -26,7 +31,7 @@ import {
   viewedMonth,
 } from '../state/ui';
 import { Donut, Swatch } from '../ui/charts';
-import { HeaderAction, IconButton } from '../ui/chrome';
+import { IconButton } from '../ui/chrome';
 import { Empty, MoneyRow, Row, Section } from '../ui/layout';
 import { Prose } from '../ui/prose';
 
@@ -48,16 +53,25 @@ export function HistoryScreen() {
   // 고른 탭을 다시 누르면 맨 위로 간다
   const list = useRef<FlatList<Entry>>(null);
   useScrollToTop(list);
+  // 검색어가 이름에 든 카테고리. 이름은 목록이 들고 있어 여기서 고른다
+  const query = filter.text?.trim().toLowerCase() ?? '';
+  const textCategoryIds =
+    query && lists
+      ? lists.categories.filter(c => c.name.toLowerCase().includes(query)).map(c => c.id)
+      : [];
   const data = useQuery(
-    `history:${JSON.stringify(filter)}:${today}`,
+    `history:${JSON.stringify(filter)}:${textCategoryIds.join(',')}:${today}`,
     async db => ({
       rows: await filterTransactions(db, {
         ...filterRange(filter, today),
         type: filter.type,
         categoryIds: filter.categoryIds,
         reasonTagIds: filter.reasonTagIds,
+        text: filter.text,
+        textCategoryIds,
       }),
       first: await firstRecordDate(db),
+      last: await lastRecordDate(db),
     }),
     // 달을 옮기는 동안 앞 달의 목록을 둬 화면이 비었다가 다시 그려지지 않는다
     { keepPrevious: true },
@@ -66,13 +80,14 @@ export function HistoryScreen() {
   const month = viewedMonth(filter, today);
   const label = rangeLabel(filter, today);
   const first = data?.first;
+  const last = data?.last;
   // 달이나 조건이 바뀌면 새 목록을 맨 위에서 연다. 달 줄은 헤더라 깊이 내려간 채 옮길 수 있다
   const toTop = () => list.current?.scrollToOffset({ offset: 0, animated: false });
 
   useLayoutEffect(() => {
     navigation.setOptions({
       headerTitle: () =>
-        filter.period === 'custom' ? (
+        filter.period !== 'month' ? (
           <Text heading='2' size='md' className='tabular-nums'>
             {label}
           </Text>
@@ -81,6 +96,7 @@ export function HistoryScreen() {
             month={month}
             today={today}
             first={first}
+            last={last}
             onChange={next => {
               showMonth(next, today);
               list.current?.scrollToOffset({ offset: 0, animated: false });
@@ -88,10 +104,14 @@ export function HistoryScreen() {
           />
         ),
       headerRight: () => (
-        <HeaderAction label='필터' onPress={() => navigation.navigate('HistoryFilter')} />
+        <IconButton
+          icon='search'
+          label='검색'
+          onPress={() => navigation.navigate('HistoryFilter')}
+        />
       ),
     });
-  }, [navigation, filter.period, label, month, today, first, showMonth]);
+  }, [navigation, filter.period, label, month, today, first, last, showMonth]);
 
   // 내역 탭을 보고 있을 때 탭을 다시 누르면 맨 위(useScrollToTop)와 함께 이번 달로 돌아온다. 헤더에 "이번 달" 자리가 없다
   useEffect(
@@ -119,6 +139,7 @@ export function HistoryScreen() {
   // 이모지가 있는 카테고리가 하나라도 보이면 모든 줄에 같은 폭의 이모지 칸을 둬 글자의 왼쪽 끝을 맞춘다
   const glyphs = data.rows.some(r => leadingEmoji(category(r.categoryId)).emoji !== undefined);
   const conditions = [
+    filter.text?.trim() ? `"${filter.text.trim()}"` : undefined,
     filter.type === 'expense' ? '지출만' : filter.type === 'income' ? '수입만' : undefined,
     ...filter.categoryIds.map(category),
     ...filter.reasonTagIds.map(id => lists.names.reasonTags.get(id) ?? '태그'),
@@ -131,9 +152,9 @@ export function HistoryScreen() {
         <Stack direction='row' className='gap-3'>
           <Chip label='목록' selected={view === 'list'} onPress={() => setView('list')} />
           <Chip
-            label='카테고리'
+            label='차트'
             selected={view === 'chart'}
-            // 카테고리 보기는 모든 카테고리의 몫이다. 표에서 눌러 건 카테고리 조건이 남으면 조각 하나가 100%가 된다
+            // 차트 보기는 모든 카테고리의 몫이다. 표에서 눌러 건 카테고리 조건이 남으면 조각 하나가 100%가 된다
             onPress={() => {
               if (view === 'chart') return;
               if (filter.categoryIds.length > 0) apply({ ...filter, categoryIds: [] });
@@ -205,7 +226,7 @@ export function HistoryScreen() {
               title='조건에 맞는 기록이 없어요'
               action={
                 <Button
-                  label='필터 초기화'
+                  label='검색 초기화'
                   variant='secondary'
                   className='self-start'
                   onPress={clear}
@@ -250,22 +271,25 @@ export function HistoryScreen() {
 }
 
 /**
- * 헤더 가운데의 ‹ 10월 ›(DESIGN.md 4.4). 첫 기록의 달보다 앞, 이번 달보다 뒤로는 가지 않는다(입력 시트가 오늘 뒤의
- * 날짜를 막는다). 이번 달로 한 번에 돌아오는 것은 내역 탭 다시 누르기다
+ * 헤더 가운데의 ‹ 10월 ›(DESIGN.md 4.4). 첫 기록의 달보다 앞으로는 가지 않는다. 뒤로는 이번 달까지이고, 오늘 뒤의
+ * 날짜로 미리 적은 기록이 있으면 그 달까지 간다. 이번 달로 한 번에 돌아오는 것은 내역 탭 다시 누르기다
  */
 function MonthNav({
   month,
   today,
   first,
+  last,
   onChange,
 }: {
   month: string;
   today: string;
   first: string | undefined;
+  last: string | undefined;
   onChange: (month: string) => void;
 }) {
   const current = today.slice(0, 7);
   const earliest = first !== undefined && first.slice(0, 7) < current ? first.slice(0, 7) : current;
+  const latest = last !== undefined && last.slice(0, 7) > current ? last.slice(0, 7) : current;
   return (
     <Stack direction='row' align='center'>
       <IconButton
@@ -284,7 +308,7 @@ function MonthNav({
       <IconButton
         icon='chevron-right'
         label='다음 달'
-        disabled={month >= current}
+        disabled={month >= latest}
         onPress={() => onChange(addMonths(month, 1))}
       />
     </Stack>
@@ -332,9 +356,9 @@ function Total({
 }
 
 /**
- * 카테고리 몫(DESIGN.md 4.4). 회고의 카테고리 도넛과 같은 그림(가장 큰 조각만 brand, 나머지는 회색 단계, 상위 5개 +
- * "그 외 N개")과 같은 값의 표다. 표가 차트의 대체 텍스트이고, 줄을 누르면 그 카테고리(그 외는 묶인 카테고리들)의
- * 목록으로 간다. 고정비도 넣어 조각의 합이 위의 합계와 같다
+ * 차트 보기(DESIGN.md 4.4). 회고의 카테고리 도넛과 같은 그림과 같은 값의 표인데, 회고와 달리 "그 외"로 묶지 않고 모든
+ * 카테고리를 보인다. 표가 차트의 대체 텍스트이고, 줄을 누르면 그 카테고리의 목록으로 간다. 고정비도 넣어 조각의 합이
+ * 위의 합계와 같다
  */
 function CategoryShare({
   rows,
@@ -351,26 +375,14 @@ function CategoryShare({
   const target = rows.filter(r => r.type === kind);
   const total = target.reduce((n, r) => n + r.amount, 0);
   if (total === 0) return <Empty title={kind === 'income' ? '수입이 없어요' : '지출이 없어요'} />;
-  const { top, others } = categoryShares(target);
-  const slices = [
-    ...top.map(c => ({
-      key: `category-${c.categoryId}`,
-      label: category(c.categoryId),
-      amount: c.amount,
-      ids: [c.categoryId],
-    })),
-    // 나머지 묶음은 기본 카테고리 "기타"와 이름이 겹치지 않게 개수로 부른다(회고와 같다)
-    ...(others.length > 0
-      ? [
-          {
-            key: 'rest',
-            label: `그 외 ${others.length}개`,
-            amount: others.reduce((n, c) => n + c.amount, 0),
-            ids: others.map(c => c.categoryId),
-          },
-        ]
-      : []),
-  ];
+  // 모든 카테고리를 한 조각씩 그린다. "그 외"로 묶지 않아 표에서 어느 카테고리든 바로 누른다(2026-11-28 사용자)
+  const { top } = categoryShares(target, Infinity);
+  const slices = top.map(c => ({
+    key: `category-${c.categoryId}`,
+    label: category(c.categoryId),
+    amount: c.amount,
+    ids: [c.categoryId],
+  }));
   const percents = slices.map(slice => formatPercent(slice.amount, total));
   return (
     // 칩과 카드 사이를 목록의 첫 날짜 머리만큼 띄운다

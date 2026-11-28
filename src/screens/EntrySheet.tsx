@@ -438,6 +438,33 @@ function EntryForm({
           </Stack>
         </Stack>
 
+        {/* 메모는 금액 바로 아래다. 가게 이름을 적으면 전에 고른 카테고리가 채워져 카테고리보다 먼저 쓴다 */}
+        <Stack className='gap-2'>
+          <Stack className='gap-1'>
+            <Label htmlFor='memo'>메모 (선택)</Label>
+            <Input
+              id='memo'
+              label='메모'
+              size='lg'
+              value={memo}
+              onValueChange={text => set({ memo: text })}
+              className='pl-4 pr-4'
+            />
+          </Stack>
+          {suggestions && suggestions.length > 0 && (
+            <Stack direction='row' wrap className={compactChips.row}>
+              {suggestions.map(suggestion => (
+                <Chip
+                  key={suggestion}
+                  label={suggestion}
+                  onPress={() => pickMemo(suggestion)}
+                  className={compactChips.chip}
+                />
+              ))}
+            </Stack>
+          )}
+        </Stack>
+
         <Stack className='gap-2'>
           <Choices
             label='카테고리'
@@ -487,8 +514,8 @@ function EntryForm({
         {picking && (
           <DateTimePicker
             value={new Date(`${values.date}T12:00:00`)}
+            // 예정된 지출(다음 주 결제 등)도 미리 적을 수 있게 오늘 뒤의 날짜도 고른다
             mode='date'
-            maximumDate={new Date(`${today}T12:00:00`)}
             onValueChange={(_, date) => {
               setPicking(false);
               set({ date: toLocalDate(date) });
@@ -496,32 +523,6 @@ function EntryForm({
             onDismiss={() => setPicking(false)}
           />
         )}
-
-        <Stack className='gap-2'>
-          <Stack className='gap-1'>
-            <Label htmlFor='memo'>메모 (선택)</Label>
-            <Input
-              id='memo'
-              label='메모'
-              size='lg'
-              value={memo}
-              onValueChange={text => set({ memo: text })}
-              className='pl-4 pr-4'
-            />
-          </Stack>
-          {suggestions && suggestions.length > 0 && (
-            <Stack direction='row' wrap className={compactChips.row}>
-              {suggestions.map(suggestion => (
-                <Chip
-                  key={suggestion}
-                  label={suggestion}
-                  onPress={() => pickMemo(suggestion)}
-                  className={compactChips.chip}
-                />
-              ))}
-            </Stack>
-          )}
-        </Stack>
 
         <Pressable
           accessibilityRole='button'

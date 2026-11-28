@@ -11,13 +11,17 @@
  * 카테고리 도넛의 2~5번째 조각이고, 1번째는 brand, "그 외"는 fg-muted다. dataviz 기준 팔레트의 주황 · 청록 · 노랑 · 분홍을
  * 이 순서로 쓴다. brand와 함께 둘레를 따라 이웃한 쌍(5번째와 1번째 포함)을 검사기(validate_palette.js)로 쟀다:
  * 라이트(카드 #ffffff) 색약 ΔE 9.1 이상 · 정상 시각 19.6 이상, 다크(카드 #18181b) 8.4 이상 · 19.3 이상, 다크 대비 모두 3:1 이상.
- * 라이트의 청록 · 노랑 · 분홍은 카드와 3:1 미만이라 조각마다 %를 적고 같은 값의 표를 둔다
+ * 라이트의 청록 · 노랑 · 분홍은 카드와 3:1 미만이라 조각마다 %를 적고 같은 값의 표를 둔다.
+ * 6~8번째(보라 · 하늘 · 갈색)는 내역 차트가 모든 카테고리를 그리며 더했다(2026-11-28). 그 뒤는 회색이고 표의 견본이 잇는다
  */
 :root {
   --chart-2: #eb6834;
   --chart-3: #1baf7a;
   --chart-4: #eda100;
   --chart-5: #e87ba4;
+  --chart-6: #9b6ce8;
+  --chart-7: #1fa2c4;
+  --chart-8: #a0714f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -26,6 +30,9 @@
     --chart-3: #199e70;
     --chart-4: #c98500;
     --chart-5: #d55181;
+    --chart-6: #8a5cd6;
+    --chart-7: #1a8fad;
+    --chart-8: #8f6446;
   }
 }
 
@@ -34,4 +41,24 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
+}
+
+/*
+ * 앱 전체를 한 단 촘촘하게(2026-11-28 사용자: 글자 · 입력 칸 · 여백 · 간격을 약간씩 줄이기). DS 토큰 값만 덮고 클래스
+ * 이름은 그대로라 화면 코드와 간격 키(docs/DESIGN.md 3.3)는 바뀌지 않는다. 누름 영역을 정하는 12(48px) 이상과 1 · 2는
+ * 그대로 둔다. 줄 높이는 base가 배수로 다시 내므로 글자 크기를 따라 준다
+ */
+@theme {
+  --spacing-3: 11px;
+  --spacing-4: 14px;
+  --spacing-6: 20px;
+  --spacing-8: 28px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 20px;
+  --text-2xl: 26px;
 }

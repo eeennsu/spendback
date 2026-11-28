@@ -127,6 +127,23 @@ describe('거래', () => {
     expect(await filterTransactions(db, { ...september, reasonTagIds: [2] })).toHaveLength(1);
   });
 
+  test('검색어는 메모·가맹점·카테고리 이름에서 찾고 영문 대소문자를 가리지 않는다', async () => {
+    const db = testDb();
+    await addTransaction(db, expense({ memo: '스타벅스 라떼' }));
+    await addTransaction(db, expense({ merchant: 'STARBUCKS 역삼', memo: null }));
+    await addTransaction(db, expense({ categoryId: 3, memo: '치킨' }));
+    await addTransaction(db, expense({ memo: '김밥' }));
+    const all = { from: '0000-01-01', to: '9999-12-31' };
+    const memos = async (text: string, textCategoryIds?: number[]) =>
+      (await filterTransactions(db, { ...all, text, textCategoryIds })).map(
+        t => t.memo ?? t.merchant,
+      );
+    expect(await memos('스타벅스')).toEqual(['스타벅스 라떼']);
+    expect(await memos('starbucks')).toEqual(['STARBUCKS 역삼']);
+    expect(await memos('배달', [3])).toEqual(['치킨']);
+    expect(await memos('  ')).toHaveLength(4);
+  });
+
   test('메모 제안은 최근 메모 셋, 입력하면 그 글자를 포함하는 메모다', async () => {
     const db = testDb();
     await withMemos(db);

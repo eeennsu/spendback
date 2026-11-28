@@ -43,11 +43,12 @@ describe('DS base 색', () => {
 });
 
 describe('글자', () => {
+  // 크기는 global.css가 한 단 줄인 값이다(DS 2xl 28 → 26)
   test('DS Text가 Pretendard와 DS 글자 스텝으로 풀린다(DS 0.4.0 native 래퍼)', async () => {
     await mount(<Text size='2xl'>411,600원</Text>);
     expect(screen.getByText('411,600원')).toHaveStyle({
       fontFamily: 'Pretendard',
-      fontSize: 28,
+      fontSize: 26,
       fontWeight: 700,
     });
   });

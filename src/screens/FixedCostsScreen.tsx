@@ -13,7 +13,7 @@ import { Empty, Row, ScreenScroll, Section } from '../ui/layout';
 /**
  * 고정비 항목(PRD 4.4). 월세·통신비·구독처럼 매달 나가는 지출을 등록해 두면 홈이 달마다 기록했는지 확인한다.
  * 할부는 회차와 남은 금액을 보이고, 마지막 달이 지나면 "끝난 할부"로 내려간다.
- * 해지한 항목은 숨긴다. 과거 거래와 집계는 그대로 남는다
+ * 해지한 항목은 지운다. 과거 거래는 고정비 기록으로 남아 집계가 그대로다
  */
 export function FixedCostsScreen() {
   const navigation = useNavigation();
@@ -31,7 +31,6 @@ export function FixedCostsScreen() {
     .filter(f => !f.hidden && !installmentOver(f, month))
     .sort((a, b) => a.dayOfMonth - b.dayOfMonth);
   const over = lists.fixedCosts.filter(f => !f.hidden && installmentOver(f, month));
-  const hidden = lists.fixedCosts.filter(f => f.hidden);
   const category = (id: number) => lists.names.categories.get(id) ?? '카테고리';
   const progress = (item: FixedCostRow) => {
     if (item.installmentMonths === null) return undefined;
@@ -114,19 +113,6 @@ export function FixedCostsScreen() {
                 </Row>
               );
             })}
-          </View>
-        </Section>
-      )}
-      {hidden.length > 0 && (
-        <Section title='해지한 항목'>
-          <View>
-            {hidden.map(item => (
-              <Row key={item.id} label={`${item.name}, 해지함`} onPress={() => open(item)} chevron>
-                <Text tone='muted' className='flex-1'>
-                  {item.name}
-                </Text>
-              </Row>
-            ))}
           </View>
         </Section>
       )}

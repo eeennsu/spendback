@@ -68,9 +68,26 @@ export type HistoryFilter = {
   type?: 'expense' | 'income';
   categoryIds?: number[];
   reasonTagIds?: number[];
+  /** 검색어. 메모나 가맹점에 들었거나, 카테고리가 textCategoryIds 중 하나면 맞는다. 영문 대소문자는 가리지 않는다 */
+  text?: string;
+  /** 이름에 검색어가 든 카테고리. 이름은 화면이 들고 있어 화면이 고른다 */
+  textCategoryIds?: number[];
 };
 
-/** 내역 필터(PRD 4.5). 비운 조건은 거르지 않는다 */
+/** 검색어 조건. 비면 거르지 않는다 */
+function textMatch(text: string | undefined, categoryIds: number[] = []) {
+  const query = text?.trim().toLowerCase();
+  if (!query) return undefined;
+  const contains = (column: typeof transactions.memo | typeof transactions.merchant) =>
+    sql`instr(lower(coalesce(${column}, '')), ${query}) > 0`;
+  return or(
+    contains(transactions.memo),
+    contains(transactions.merchant),
+    categoryIds.length ? inArray(transactions.categoryId, categoryIds) : undefined,
+  );
+}
+
+/** 내역 필터와 검색(PRD 4.5). 비운 조건은 거르지 않는다 */
 export function filterTransactions(db: Db, filter: HistoryFilter) {
   return db
     .select()
@@ -86,6 +103,7 @@ export function filterTransactions(db: Db, filter: HistoryFilter) {
         filter.reasonTagIds?.length
           ? inArray(transactions.reasonTagId, filter.reasonTagIds)
           : undefined,
+        textMatch(filter.text, filter.textCategoryIds),
       ),
     )
     .orderBy(desc(transactions.date), desc(transactions.createdAt), desc(transactions.id));
@@ -134,6 +152,17 @@ export async function firstRecordDate(db: Db) {
     .select({ date: transactions.date })
     .from(transactions)
     .orderBy(asc(transactions.date))
+    .limit(1)
+    .get();
+  return row?.date;
+}
+
+/** 가장 늦은 거래의 날짜. 미리 적은 오늘 뒤의 기록이 있으면 내역이 그 달까지 넘어간다. 기록이 없으면 undefined */
+export async function lastRecordDate(db: Db) {
+  const row = await db
+    .select({ date: transactions.date })
+    .from(transactions)
+    .orderBy(desc(transactions.date))
     .limit(1)
     .get();
   return row?.date;

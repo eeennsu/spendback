@@ -36,6 +36,21 @@ function hash(text: string) {
 const sessionFile = (modelPath: string, system: string) =>
   `${Files.getCacheDir()}/llama-${modelPath.split('/').pop()}-${hash(system)}.session`;
 
+/** 이번 실행에서 다룬 세션 파일. 생성이 멈추면 지운다 */
+const sessionFiles = new Set<string>();
+/** 생성이 한 번 멈춘 뒤로는 이번 실행 동안 세션 파일을 쓰지 않는다 */
+let sessionsOff = false;
+
+/**
+ * 생성이 멈췄을 때 부른다(state/retro.ts 감시). 세션 파일을 불러오거나 만드는 중에 멈췄을 수 있어(실기기에서 확인하지
+ * 못했다, PRD 12장 10번) 파일을 지우고, 앱을 다시 켤 때까지 세션 없이 처음부터 처리한다. 느려질 뿐 결과는 같다
+ */
+export function forgetSystemSessions() {
+  sessionsOff = true;
+  for (const file of sessionFiles) Files.deleteFile(file);
+  sessionFiles.clear();
+}
+
 /**
  * 시스템 지시문 끝까지 처리한 상태를 세션 파일로 다시 쓴다(PRD 6장 실행 정책). 파일이 있으면 불러오고, 없으면
  * 지시문까지만 처리해 저장한 뒤 그 상태로 되돌린다. 그러면 생성은 지시문 뒤만 처리한다. Qwen3.5(qwen35)는 하이브리드
@@ -50,8 +65,9 @@ async function primeSystem(
   signal: AbortSignal,
 ) {
   const system = messages.find(m => m.role === 'system')?.content;
-  if (!system) return;
+  if (!system || sessionsOff) return;
   const file = sessionFile(modelPath, system);
+  sessionFiles.add(file);
   try {
     if (Files.fileSize(file) > 0) {
       await llama.loadSession(file);

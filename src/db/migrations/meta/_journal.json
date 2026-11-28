@@ -50,6 +50,13 @@
       "when": 1792209127746,
       "tag": "0006_installments",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1795826686524,
+      "tag": "0007_delete_hidden_fixed_costs",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@ import { testDb } from '../jest/db';
 import {
   confirmCancel,
   dismissInbox,
+  expirePending,
   inboxView,
   saveFromInbox,
   suggestPending,
@@ -116,15 +117,28 @@ describe('syncInbox', () => {
   test('처리한 지 90일이 지난 항목은 지우고, 대기 중인 항목은 남긴다', async () => {
     const db = testDb();
     const old = new Date(2026, 6, 1).getTime();
-    await syncInbox(
-      db,
-      [raw('승인 4,500원 07/01 14:22 스타벅스', old), raw('승인 3,000원 07/01 15:00 CU', old)],
-      old,
-    );
+    const recent = new Date(2026, 9, 1).getTime();
+    await syncInbox(db, [raw('승인 4,500원 07/01 14:22 스타벅스', old)], old);
+    await syncInbox(db, [raw('승인 3,000원 10/01 15:00 CU', recent)], recent);
     const [first] = await rows(db);
     await dismissInbox(db, first.id);
     await syncInbox(db, [], NOW);
     expect((await rows(db)).map(r => r.merchant)).toEqual(['CU']);
+  });
+
+  test('받은 지 일주일이 지난 대기 중인 알림은 넘긴 것으로 바꾸고 같은 알림을 다시 받지 않는다', async () => {
+    const db = testDb();
+    const eightDaysAgo = NOW - 8 * 86_400_000;
+    const sixDaysAgo = NOW - 6 * 86_400_000;
+    const stale = raw('승인 4,500원 09/25 14:22 스타벅스', eightDaysAgo);
+    await syncInbox(db, [stale, raw('승인 3,000원 09/27 15:00 CU', sixDaysAgo)], sixDaysAgo);
+    expect(await expirePending(db, NOW)).toBe(true);
+    expect((await rows(db)).map(r => [r.merchant, r.status])).toEqual([
+      ['스타벅스', 'dismissed'],
+      ['CU', 'pending'],
+    ]);
+    expect(await syncInbox(db, [stale], NOW)).toBe(0);
+    expect(await expirePending(db, NOW)).toBe(false);
   });
 });
 
@@ -321,7 +335,7 @@ describe('저장과 처리', () => {
     expect((await rows(db))[0].status).toBe('done');
   });
 
-  test('할부로 저장한 결제는 전액 취소와 짝짓고, 확인하면 할부 항목도 숨긴다', async () => {
+  test('할부로 저장한 결제는 전액 취소와 짝짓고, 확인하면 할부 항목도 지운다', async () => {
     const db = testDb();
     await syncInbox(db, [raw('승인 300,000원 10/03 19:00 하이마트')], NOW);
     const [approval] = await rows(db);
@@ -337,7 +351,7 @@ describe('저장과 처리', () => {
     expect(cancel.pairedTransactionId).toBe(id);
     await confirmCancel(db, cancel.id);
     expect(await getTransaction(db, id)).toBeUndefined();
-    expect(await allFixedCosts(db)).toMatchObject([{ name: '하이마트', hidden: true }]);
+    expect(await allFixedCosts(db)).toEqual([]);
   });
 
   test('매달 내는 고정비는 한 번 취소돼도 숨기지 않는다', async () => {

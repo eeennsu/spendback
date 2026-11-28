@@ -7,20 +7,32 @@ import type { PeriodRef } from '../domain/periods';
 import { hasModel, modelPath } from '../native/files';
 import type { Output } from '../retro/check';
 import type { KeyedFacts, Names } from '../retro/keys';
-import { llamaNarrator } from '../retro/llama';
+import { forgetSystemSessions, llamaNarrator } from '../retro/llama';
 import { APP_MODELS, DEFAULT_MODEL_ID } from '../retro/models';
-import { type NarrateResult, narrate } from '../retro/narrate';
+import { type Generate, type NarrateResult, narrate } from '../retro/narrate';
 import { PROMPT_VERSION } from '../retro/prompt';
 import { stopCardSuggestions } from './cards';
 import { mutate } from './data';
 
 export type Generation =
   | { status: 'idle' }
-  /** templates는 나온 headline·insight의 틀이다. 회고 상세가 카드의 비교 줄을 정하는 데 쓴다 */
-  | { status: 'writing'; sentences: string[]; templates: string[]; retrying: boolean }
+  /**
+   * templates는 나온 headline·insight의 틀이다. 회고 상세가 카드의 비교 줄을 정하는 데 쓴다. started는 모델이 첫 토큰을
+   * 냈는가다. 그 전에는 모델을 올리고 기록을 읽는 중이다
+   */
+  | {
+      status: 'writing';
+      sentences: string[];
+      templates: string[];
+      retrying: boolean;
+      started: boolean;
+    }
   /** 방금 만들어 저장했다. 화면의 DB 읽기가 따라오기 전에도 새 회고를 보인다 */
   | { status: 'saved'; facts: KeyedFacts; output: Output; modelId: string }
-  | { status: 'fallback'; reason: 'no-model' | 'load-failed' | 'check-failed' | 'save-failed' }
+  | {
+      status: 'fallback';
+      reason: 'no-model' | 'load-failed' | 'check-failed' | 'save-failed' | 'stalled';
+    }
   | { status: 'cancelled' };
 
 /**
@@ -39,6 +51,12 @@ export const modelFor = (id: string | undefined) => {
   );
   return byDefault.find(hasModel) ?? chosen;
 };
+
+/**
+ * 생성 감시. 모델이 이 시간 동안 토큰을 내지 않으면 멈춘 것으로 보고 끊는다. 첫 토큰은 모델 로드와 프롬프트 처리를
+ * 기다려 길게 잡는다(폰에서 수십 초). 그 뒤로는 토큰이 끊이지 않고 온다
+ */
+export const STALL_MS = { first: 150_000, next: 30_000 };
 
 /**
  * 회고 문장 생성(PRD 4.6, 6장 실행 정책). 생성할 때만 모델을 올리고, 화면을 나가거나 앱이 백그라운드로 가면 생성을
@@ -93,14 +111,48 @@ export function useGeneration(period: PeriodRef) {
     void stopCardSuggestions();
     // 회고의 지시문은 늘 같아 처리 결과를 세션 파일로 다시 쓴다(PRD 6장)
     narrator.current = llamaNarrator(modelPath(model), { reuseSystem: true });
-    setState({ status: 'writing', sentences: [], templates: [], retrying: false });
+    setState({ status: 'writing', sentences: [], templates: [], retrying: false, started: false });
+
+    // 토큰이 오래 오지 않으면 "쓰는 중"에 멈춰 있지 않고 폴백으로 간다. 네이티브 호출이 돌아오지 않아도 화면은 풀린다.
+    // 세션 파일이 원인일 수 있어 지우고, 다시 시도는 세션 없이 한다
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = (ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (controller.current !== abort) return;
+        stop();
+        forgetSystemSessions();
+        setState({ status: 'fallback', reason: 'stalled' });
+      }, ms);
+    };
+    const base = narrator.current.generate;
+    const generate: Generate = async (request, onToken, signal) => {
+      arm(STALL_MS.first);
+      let first = true;
+      try {
+        return await base(
+          request,
+          token => {
+            arm(STALL_MS.next);
+            if (first) {
+              first = false;
+              setState(s => (s.status === 'writing' && !s.started ? { ...s, started: true } : s));
+            }
+            onToken(token);
+          },
+          signal,
+        );
+      } finally {
+        clearTimeout(timer);
+      }
+    };
 
     let result: NarrateResult;
     try {
       result = await narrate({
         facts,
         names,
-        generate: narrator.current.generate,
+        generate,
         signal: abort.signal,
         onSentence: sentence =>
           setState(s =>
@@ -114,10 +166,18 @@ export function useGeneration(period: PeriodRef) {
               : s,
           ),
         onRetry: () =>
-          setState({ status: 'writing', sentences: [], templates: [], retrying: true }),
+          setState({
+            status: 'writing',
+            sentences: [],
+            templates: [],
+            retrying: true,
+            started: true,
+          }),
       });
     } catch {
       result = { status: 'fallback', reason: 'load-failed' };
+    } finally {
+      clearTimeout(timer);
     }
     if (controller.current !== abort) return;
     stop();

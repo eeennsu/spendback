@@ -4,6 +4,7 @@ import type { Db } from '../db';
 import {
   type InboxRow,
   expensesOn,
+  expireInbox,
   getInbox,
   insertInbox,
   merchantExpensesSince,
@@ -14,7 +15,7 @@ import {
   transactionsByIds,
   updateInbox,
 } from '../db/cardInbox';
-import { type InstallmentPlan, hideInstallment, startInstallment } from '../db/lists';
+import { type InstallmentPlan, removeInstallment, startInstallment } from '../db/lists';
 import { cardInbox } from '../db/schema';
 import {
   type TransactionInput,
@@ -38,6 +39,13 @@ import { type Suggestion, exactMatch, suggestCategory } from './suggest';
 
 /** 처리한 항목을 남겨 두는 기간. 그동안 같은 알림을 다시 받지 않는다 */
 const KEEP_MS = 90 * 86_400_000;
+/** 기록하지도 넘기지도 않은 알림이 홈에 남는 기간. 지나면 넘긴 것으로 본다 */
+export const PENDING_MS = 7 * 86_400_000;
+
+/** 받은 지 일주일이 지난 대기 중인 알림을 넘긴다. 바꾼 것이 있으면 true */
+export async function expirePending(db: Db, now = Date.now()) {
+  return (await expireInbox(db, now - PENDING_MS)) > 0;
+}
 
 export type InboxItem = {
   id: number;
@@ -82,6 +90,7 @@ export async function syncInbox(db: Db, raws: RawNotification[], now = Date.now(
     }),
   );
   await pairCancels(db);
+  await expirePending(db, now);
   await pruneInbox(db, now - KEEP_MS);
   return inserted;
 }
@@ -243,7 +252,7 @@ export function dismissInbox(db: Db, id: number) {
   return updateInbox(db, id, { status: 'dismissed' });
 }
 
-/** 취소를 확인하면 짝지은 거래를 지운다. 할부로 산 결제면 할부 항목도 숨긴다. 사용자가 이미 지웠으면 처리만 한다 */
+/** 취소를 확인하면 짝지은 거래를 지운다. 할부로 산 결제면 할부 항목도 지운다. 사용자가 이미 지웠으면 처리만 한다 */
 export async function confirmCancel(db: Db, id: number) {
   const row = await getInbox(db, id);
   const paired = row?.pairedTransactionId
@@ -251,7 +260,7 @@ export async function confirmCancel(db: Db, id: number) {
     : undefined;
   await db.transaction(async tx => {
     if (paired) await deleteTransaction(tx, paired.id);
-    if (paired?.fixedCostId) await hideInstallment(tx, paired.fixedCostId);
+    if (paired?.fixedCostId) await removeInstallment(tx, paired.fixedCostId);
     await tx.update(cardInbox).set({ status: 'done' }).where(eq(cardInbox.id, id));
   });
 }

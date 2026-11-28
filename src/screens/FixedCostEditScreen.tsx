@@ -8,7 +8,7 @@ import {
   type FixedCostInput,
   type FixedCostRow,
   addFixedCost,
-  setFixedCostHidden,
+  deleteFixedCost,
   updateFixedCost,
 } from '../db/lists';
 import { amountText, editAmount } from '../domain/entry';
@@ -81,27 +81,23 @@ function Form({
     navigation.goBack();
   };
 
-  const toggleHidden = () => {
+  // 해지는 영구 삭제다. 연결된 지난 거래는 고정비 기록으로 남는다(PRD 4.4)
+  const remove = () => {
     if (!item) return;
-    if (item.hidden) {
-      void mutate(db => setFixedCostHidden(db, item.id, false)).then(() => navigation.goBack());
-      return;
-    }
     Alert.alert(
       '이 항목을 해지할까요?',
       // 이름의 받침에 맞는 조사는 회고 렌더러가 고른다
-      render('{name}{은/는} 홈에서 더 확인하지 않아요. 지난 기록은 그대로 남아요.', {
-        name: item.name,
-      }),
+      render(
+        '{name}{은/는} 목록에서 지워지고 되돌릴 수 없어요. 지난 기록은 고정비로 그대로 남아요.',
+        { name: item.name },
+      ),
       [
         { text: '취소', style: 'cancel' },
         {
           text: '해지',
           style: 'destructive',
           onPress: () =>
-            void mutate(db => setFixedCostHidden(db, item.id, true)).then(() =>
-              navigation.goBack(),
-            ),
+            void mutate(db => deleteFixedCost(db, item.id)).then(() => navigation.goBack()),
         },
       ],
     );
@@ -196,14 +192,7 @@ function Form({
             />
           )}
         </Card>
-        {item && (
-          <Button
-            label={item.hidden ? '다시 쓰기' : '해지'}
-            variant={item.hidden ? 'secondary' : 'danger'}
-            onPress={toggleHidden}
-            className='self-start'
-          />
-        )}
+        {item && <Button label='해지' variant='danger' onPress={remove} className='self-start' />}
       </ScrollView>
       <View className='px-4 pb-4 pt-3'>
         <View accessibilityLiveRegion='polite' collapsable={false}>

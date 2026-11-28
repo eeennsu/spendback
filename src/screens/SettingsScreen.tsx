@@ -17,7 +17,7 @@ import { Row, ScreenScroll } from '../ui/layout';
 import { Prose } from '../ui/prose';
 
 /**
- * 설정(docs/DESIGN.md 4.4). 홈 헤더 톱니로 연다. 묶은 목록이고 줄은 하위 화면으로 간다.
+ * 설정(docs/DESIGN.md 4.4). 하단 탭의 네 번째다. 묶은 목록이고 줄은 하위 화면으로 간다.
  * 파괴적 동작(가져오기 전체 교체)은 백업 화면 안, 맨 아래에 있다
  */
 export function SettingsScreen() {

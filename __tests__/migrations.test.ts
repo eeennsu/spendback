@@ -85,3 +85,19 @@ test('0005는 주간 회고만 지운다(PRD 13장 2026-10-05)', () => {
   db.exec(all[at]);
   expect(names(db, 'SELECT kind AS name FROM retrospectives')).toEqual(['monthly']);
 });
+
+test('해지해 숨긴 고정비 항목은 지우고 연결된 거래는 고정비로 남긴다(0007)', () => {
+  const db = new DatabaseSync(':memory:');
+  const all = Object.values(migrations.migrations);
+  for (const sql of all.slice(0, 7)) db.exec(sql);
+  db.exec(`INSERT INTO fixed_costs (name, amount, category_id, day_of_month, sort_order, hidden, created_at, updated_at)
+    VALUES ('헬스장', 50000, 9, 1, 0, 1, 0, 0), ('월세', 500000, 7, 25, 1, 0, 0, 0)`);
+  db.exec(`INSERT INTO transactions (type, amount, date, category_id, is_fixed, fixed_cost_id, created_at, updated_at)
+    VALUES ('expense', 50000, '2026-09-01', 9, 1, 1, 0, 0), ('expense', 500000, '2026-09-25', 7, 1, 2, 0, 0)`);
+  db.exec(all[7]);
+  expect(names(db, 'SELECT name FROM fixed_costs')).toEqual(['월세']);
+  expect(db.prepare('SELECT is_fixed, fixed_cost_id FROM transactions ORDER BY id').all()).toEqual([
+    { is_fixed: 1, fixed_cost_id: null },
+    { is_fixed: 1, fixed_cost_id: 2 },
+  ]);
+});

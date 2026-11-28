@@ -19,17 +19,16 @@ async function lastBarStyle() {
   return setStyle.mock.lastCall?.[0];
 }
 
-test('홈 탭으로 시작하고 탭 바에 홈·내역·회고가 있다', async () => {
+test('홈 탭으로 시작하고 탭 바에 홈·내역·회고·설정이 있다', async () => {
   await render(<App />);
 
   expect(await screen.findByText('아직 예산이 없어요')).toBeOnTheScreen();
-  for (const tab of ['홈', '내역', '회고']) {
+  for (const tab of ['홈', '내역', '회고', '설정']) {
     expect(screen.getByRole('tab', { name: tab })).toBeOnTheScreen();
   }
   expect(screen.getByRole('tab', { name: '홈' }).props.accessibilityState).toMatchObject({
     selected: true,
   });
-  expect(screen.getByRole('button', { name: '설정' })).toBeOnTheScreen();
 });
 
 test('상태 바 아이콘은 색 구성표를 따른다 — 라이트 canvas 위에 흰 아이콘이 놓이지 않는다', async () => {

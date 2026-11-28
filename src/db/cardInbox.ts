@@ -45,6 +45,19 @@ export function pruneInbox(db: Db, before: number) {
     .where(and(ne(cardInbox.status, 'pending'), lt(cardInbox.postedAt, before)));
 }
 
+/**
+ * 이 시각보다 먼저 받은 대기 중인 항목을 넘긴 것으로 바꾼다. 지우지 않고 처리한 항목으로 남겨 같은 알림을 다시 받지
+ * 않는다(그 뒤 pruneInbox가 지운다). 바꾼 수를 돌려준다
+ */
+export async function expireInbox(db: Db, before: number) {
+  const rows = await db
+    .update(cardInbox)
+    .set({ status: 'dismissed' })
+    .where(and(eq(cardInbox.status, 'pending'), lt(cardInbox.postedAt, before)))
+    .returning({ id: cardInbox.id });
+  return rows.length;
+}
+
 /** 가맹점이 있는 지출(최근 것 먼저). 정확 일치와 검색의 자료다. 결제대행사 결제는 메모를 가게 이름으로 쓴다 */
 export function merchantHistory(db: Db) {
   return db

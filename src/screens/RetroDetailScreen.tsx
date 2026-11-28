@@ -30,7 +30,7 @@ import { isStale } from '../retro/stale';
 import { useQuery, useToday } from '../state/data';
 import { useLists } from '../state/lists';
 import { type Generation, modelFor, useGeneration } from '../state/retro';
-import { DailyBars, Donut, Swatch } from '../ui/charts';
+import { DailyBars, Donut, type Slice, Swatch } from '../ui/charts';
 import { HeaderAction } from '../ui/chrome';
 import { Row, ScreenScroll, Section } from '../ui/layout';
 import { Prose, wrapWords } from '../ui/prose';
@@ -168,13 +168,15 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
   const others = facts.categories.slice(5);
   const rest = others.reduce((n, c) => n + c.amount, 0);
   // 나머지 묶음은 기본 카테고리 "기타"와 이름이 겹치지 않게 개수로 부른다
-  const slices = [
+  const slices: Slice[] = [
     ...top.map(c => ({
       key: `category-${c.categoryId}`,
       label: categoryName(c.categoryId),
       amount: c.amount,
     })),
-    ...(rest > 0 ? [{ key: 'rest', label: `그 외 ${others.length}개`, amount: rest }] : []),
+    ...(rest > 0
+      ? [{ key: 'rest', label: `그 외 ${others.length}개`, amount: rest, rest: true }]
+      : []),
   ];
   const percents = slices.map(s =>
     facts.variable > 0 ? formatPercent(s.amount, facts.variable) : '0%',
@@ -274,7 +276,7 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
           <View>
             {slices.map((slice, i) => (
               <Row key={slice.key}>
-                <Swatch index={i} />
+                <Swatch index={i} rest={slice.rest} />
                 <Text className='flex-1'>{slice.label}</Text>
                 {/* 금액 자릿수가 달라도 % 열이 곧게 서게 폭을 정한다 */}
                 <Text size='sm' tone='muted' className='w-12 text-right tabular-nums'>
@@ -311,6 +313,7 @@ const FALLBACK = {
   'load-failed': '모델을 불러오지 못해 앱이 고른 사실만 보여 줘요',
   'check-failed': '회고를 엮지 못해 앱이 고른 사실만 보여 줘요',
   'save-failed': '회고를 저장하지 못해 앱이 고른 사실만 보여 줘요',
+  'stalled': '모델이 응답하지 않아 앱이 고른 사실만 보여 줘요',
 } as const;
 
 /** 회고 카드의 문장. 폴백에는 제안이 없다 */
@@ -380,7 +383,15 @@ function Narrative({
   let status: { text: string; lead: boolean };
   let body: ReactNode;
   if (generation.status === 'writing') {
-    status = { text: generation.retrying ? '다시 쓰는 중' : '쓰는 중', lead: false };
+    // 첫 토큰 전에는 모델을 올리고 기록을 읽는다. 폰에서 수십 초라 멈춘 것처럼 보이지 않게 따로 쓴다
+    status = {
+      text: generation.retrying
+        ? '다시 쓰는 중'
+        : generation.started
+          ? '쓰는 중'
+          : '모델을 준비하는 중이에요. 처음에는 1분쯤 걸려요',
+      lead: false,
+    };
     body = (
       <>
         {generation.sentences.map((sentence, i) => (
@@ -395,7 +406,10 @@ function Narrative({
     // 상태 줄은 저장본의 "…가 기기 안에서 엮은 회고예요"처럼 문장 위의 흐린 머리말이다. 저장본이 있는 기간에서
     // 다시 만들기가 실패하면 저장본을 그대로 보인다. 덮어쓰기는 성공했을 때만이다(PRD 4.6). 그때 다시 만들기는
     // 헤더에 있어 카드에는 모델 관리만 둔다(6차 032)
-    const modelProblem = generation.reason === 'no-model' || generation.reason === 'load-failed';
+    const modelProblem =
+      generation.reason === 'no-model' ||
+      generation.reason === 'load-failed' ||
+      generation.reason === 'stalled';
     status = {
       text: saved ? '다시 만들지 못해 저장한 회고를 보여 줘요' : FALLBACK[generation.reason],
       lead: false,

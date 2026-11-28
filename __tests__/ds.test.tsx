@@ -28,17 +28,18 @@ function rootStyle() {
   return (tree.props as { style?: Record<string, unknown> }).style ?? {};
 }
 
+// 간격과 글자 크기는 global.css가 한 단 줄인 값이다(p-8 32 → 28, sm 14 → 13, md 16 → 15)
 test('Box의 className이 스타일로 풀린다', async () => {
   await mount(<Box className='bg-brand p-8'>{null}</Box>);
 
-  expect(rootStyle()).toMatchObject({ backgroundColor: BRAND, padding: 32 });
+  expect(rootStyle()).toMatchObject({ backgroundColor: BRAND, padding: 28 });
 });
 
 test('Badge는 표면과 글자에 variant 색을 나눠 준다', async () => {
   await mount(<Badge variant='primary'>고정비</Badge>);
 
   expect(rootStyle()).toMatchObject({ backgroundColor: BRAND, borderRadius: 9999 });
-  expect(screen.getByText('고정비')).toHaveStyle({ color: ON_BRAND, fontSize: 14 });
+  expect(screen.getByText('고정비')).toHaveStyle({ color: ON_BRAND, fontSize: 13 });
 });
 
 test('Label과 Textarea가 accessibilityLabelledBy로 이어진다', async () => {
@@ -51,14 +52,14 @@ test('Label과 Textarea가 accessibilityLabelledBy로 이어진다', async () =>
 
   const label = screen.getByText('메모');
   expect(label.props.nativeID).toBe('memo-label');
-  expect(label).toHaveStyle({ color: FG_LIGHT, fontSize: 14, lineHeight: 20 });
+  expect(label).toHaveStyle({ color: FG_LIGHT, fontSize: 13, lineHeight: 18.57 });
 
   const textarea = screen.getByLabelText('메모');
   expect(textarea.props.accessibilityLabelledBy).toBe('memo-label');
   expect(textarea.props.multiline).toBe(true);
   expect(textarea.props.numberOfLines).toBe(5);
   // 입력 칸은 테두리 대신 surface-muted 채움이다(DS 알려진 동작 25)
-  expect(textarea).toHaveStyle({ backgroundColor: SURFACE_MUTED_LIGHT, fontSize: 16 });
+  expect(textarea).toHaveStyle({ backgroundColor: SURFACE_MUTED_LIGHT, fontSize: 15 });
 });
 
 test('다크 모드는 OS 색 구성표를 따른다', async () => {

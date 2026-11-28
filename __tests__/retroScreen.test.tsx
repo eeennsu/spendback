@@ -10,10 +10,11 @@ import { categories, fixedCosts, retrospectives, transactions } from '../src/db/
 import { type TransactionInput, addTransaction } from '../src/db/transactions';
 import Files from '../src/native/NativeSpendbackFiles';
 import { keyFacts } from '../src/retro/keys';
-import { llamaNarrator } from '../src/retro/llama';
+import { forgetSystemSessions, llamaNarrator } from '../src/retro/llama';
 import { APP_MODELS } from '../src/retro/models';
 import { narrate } from '../src/retro/narrate';
 import { RetroDetailScreen } from '../src/screens/RetroDetailScreen';
+import { STALL_MS } from '../src/state/retro';
 
 /**
  * 회고 상세의 상태(PRD 9장 컴포넌트, 4.6): 진행 중, 기록 부족, 모델 없음 폴백(코드가 고른 틀 문장), 생성 중과 취소,
@@ -35,7 +36,10 @@ jest.mock('@react-navigation/native', () => ({
   },
 }));
 
-jest.mock('../src/retro/llama', () => ({ llamaNarrator: jest.fn() }));
+jest.mock('../src/retro/llama', () => ({
+  llamaNarrator: jest.fn(),
+  forgetSystemSessions: jest.fn(),
+}));
 
 // 완료 흐름만 결과를 정해 준다. 나머지 테스트는 실제 narrate가 가짜 narrator를 부른다
 jest.mock('../src/retro/narrate', () => {
@@ -177,7 +181,7 @@ test('끝난 달을 처음 열면 만들기 시작하고, 취소하면 모델을
   await august(4);
   await mount('2026-08-01');
 
-  expect(await screen.findByText('쓰는 중')).toBeOnTheScreen();
+  expect(await screen.findByText(/모델을 준비하는 중/)).toBeOnTheScreen();
   expect(llamaNarrator).toHaveBeenCalledWith(expect.stringContaining(QWEN.fileName), {
     reuseSystem: true,
   });
@@ -291,7 +295,7 @@ test('다시 만드는 동안 첫 문장이 오기 전에는 카드의 비교 �
   expect(await screen.findByText('변동비가 지난달보다 26,000원 늘었어요.')).toBeOnTheScreen();
 
   await pressRegenerate();
-  expect(await screen.findByText('쓰는 중')).toBeOnTheScreen();
+  expect(await screen.findByText(/모델을 준비하는 중/)).toBeOnTheScreen();
   // 문장이 아직 없어도 줄이 다시 나오지 않아 카드가 튀지 않는다(6차 031)
   expect(screen.queryByText('변동비가 지난달보다 26,000원 늘었어요')).toBeNull();
 });
@@ -519,6 +523,24 @@ test('다 만들면 저장하고, 늘 있는 상태 줄(live region)이 쓴 모�
   expect(screen.getByText('변동비는 46,000원였어요.')).toBeOnTheScreen();
   expect(screen.queryByText('아직 회고가 없어요')).toBeNull();
   expect(await db.select().from(retrospectives)).toHaveLength(1);
+});
+
+test('모델이 오래 토큰을 내지 않으면 쓰는 중에 멈추지 않고 모델을 내린 뒤 폴백을 보인다', async () => {
+  withModel();
+  const narrator = pendingNarrator();
+  await august(4);
+  await mount('2026-08-01');
+  expect(await screen.findByText(/모델을 준비하는 중/)).toBeOnTheScreen();
+
+  await act(async () => {
+    jest.advanceTimersByTime(STALL_MS.first);
+  });
+  expect(
+    await screen.findByText('모델이 응답하지 않아 앱이 고른 사실만 보여 줘요'),
+  ).toBeOnTheScreen();
+  expect(narrator.release).toHaveBeenCalled();
+  expect(forgetSystemSessions).toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: '다시 시도' })).toBeOnTheScreen();
 });
 
 test('다 만들었는데 저장하지 못하면 쓰는 중에 멈추지 않고 폴백을 보인다', async () => {

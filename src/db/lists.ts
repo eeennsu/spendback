@@ -2,12 +2,13 @@ import { and, asc, eq, isNotNull, max } from 'drizzle-orm';
 
 import type { Db } from '.';
 import { splitInstallment } from '../domain/fixedCost';
-import { categories, fixedCosts, reasonTags } from './schema';
+import { categories, fixedCosts, reasonTags, transactions } from './schema';
 import { type TransactionInput, type Writer, addTransaction } from './transactions';
 
 /**
  * 사용자가 편집하는 목록: 카테고리, 이유 태그, 고정비 항목(PRD 4.2, 4.4).
- * 지우지 않고 숨긴다. 과거 거래와 집계, 회고의 이름이 그대로 남는다
+ * 카테고리와 이유 태그는 지우지 않고 숨긴다. 과거 거래와 집계, 회고의 이름이 그대로 남는다. 고정비 항목은 해지하면
+ * 지운다(연결된 거래는 고정비로 남는다)
  */
 
 export type CategoryRow = typeof categories.$inferSelect;
@@ -115,17 +116,25 @@ export function updateFixedCost(db: Db, id: number, input: FixedCostInput) {
   return db.update(fixedCosts).set(input).where(eq(fixedCosts.id, id));
 }
 
-/** 해지는 숨김이다(PRD 4.4) */
-export function setFixedCostHidden(db: Db, id: number, hidden: boolean) {
-  return db.update(fixedCosts).set({ hidden }).where(eq(fixedCosts.id, id));
+/** 항목을 지우고 연결된 거래의 연결만 끊는다. 거래는 고정비로 남아 지난 기록과 집계가 그대로다 */
+async function removeFixedCost(tx: Writer, id: number) {
+  await tx.update(transactions).set({ fixedCostId: null }).where(eq(transactions.fixedCostId, id));
+  await tx.delete(fixedCosts).where(eq(fixedCosts.id, id));
 }
 
-/** 산 결제가 취소된 할부는 남은 회차가 없어 숨긴다. 매달 내는 고정비는 한 번 취소돼도 남긴다 */
-export function hideInstallment(db: Writer, id: number) {
-  return db
-    .update(fixedCosts)
-    .set({ hidden: true })
-    .where(and(eq(fixedCosts.id, id), isNotNull(fixedCosts.installmentStart)));
+/** 해지는 영구 삭제다(PRD 4.4, 2026-11-28 결정). 되돌리려면 항목을 다시 만든다 */
+export function deleteFixedCost(db: Db, id: number) {
+  return db.transaction(tx => removeFixedCost(tx, id));
+}
+
+/** 산 결제가 취소된 할부는 남은 회차가 없어 지운다. 매달 내는 고정비는 한 번 취소돼도 남긴다 */
+export async function removeInstallment(db: Writer, id: number) {
+  const item = await db
+    .select({ id: fixedCosts.id })
+    .from(fixedCosts)
+    .where(and(eq(fixedCosts.id, id), isNotNull(fixedCosts.installmentStart)))
+    .get();
+  if (item) await removeFixedCost(db, id);
 }
 
 /** 이름이 같은 항목이 이미 있는가. 같은 종류(지출·수입) 안에서만 본다 */

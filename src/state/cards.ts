@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { syncInbox, suggestPending } from '../cards/inbox';
+import { expirePending, syncInbox, suggestPending } from '../cards/inbox';
 import { watchedApps } from '../cards/parse';
 import type { Category } from '../cards/prompt';
 import Cards from '../native/NativeSpendbackCards';
@@ -22,7 +22,11 @@ let syncing: Promise<void> = Promise.resolve();
 export function syncCards() {
   syncing = syncing.then(async () => {
     const queued = await Cards.readInbox();
-    if (!queued.length) return;
+    // 새 알림이 없어도 일주일 지난 알림은 홈에서 내린다
+    if (!queued.length) {
+      await mutateIfWritten(database => expirePending(database));
+      return;
+    }
     await mutate(database => syncInbox(database, queued));
     // DB에 넣은 뒤에 지운다. 넣다가 실패하면 다음 동기화에서 다시 읽는다(같은 알림은 지문으로 한 번만 들어간다)
     await Cards.ackInbox(queued.map(q => q.id));

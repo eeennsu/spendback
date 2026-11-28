@@ -14,7 +14,6 @@ import { useQuery, useToday } from '../state/data';
 import { useLists } from '../state/lists';
 import { useHistoryFilter } from '../state/ui';
 import { Meter } from '../ui/Meter';
-import { IconButton } from '../ui/chrome';
 import { MoneyRow, Row, Section } from '../ui/layout';
 import { Prose } from '../ui/prose';
 import { CardInboxSection } from './CardInboxSection';
@@ -45,9 +44,6 @@ export function HomeScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       title: `${Number(month.slice(5))}월`,
-      headerRight: () => (
-        <IconButton icon='settings' label='설정' onPress={() => navigation.navigate('Settings')} />
-      ),
     });
   }, [navigation, month]);
 

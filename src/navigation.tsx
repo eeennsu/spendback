@@ -20,7 +20,7 @@ import { TaggingScreen } from './screens/TaggingScreen';
 import { StackHeader, TabBar, TabHeader } from './ui/chrome';
 
 /**
- * 화면 구조(docs/DESIGN.md 4.1 Nav Read). 탭은 홈·내역·회고 3개이고, 탭에서 들어가는 하위 화면은 모두 루트 스택에
+ * 화면 구조(docs/DESIGN.md 4.1 Nav Read). 탭은 홈·내역·회고·설정 4개이고, 탭에서 들어가는 하위 화면은 모두 루트 스택에
  * 두어 탭 바를 덮는다. 입력과 내역 필터는 바텀 시트다(투명 모달 + src/ui/sheet.tsx)
  */
 const Tabs = createBottomTabNavigator({
@@ -31,6 +31,7 @@ const Tabs = createBottomTabNavigator({
     Home: { screen: HomeScreen, options: { title: '홈', tabBarLabel: '홈' } },
     History: { screen: HistoryScreen, options: { title: '내역', tabBarLabel: '내역' } },
     Retro: { screen: RetroListScreen, options: { title: '회고', tabBarLabel: '회고' } },
+    Settings: { screen: SettingsScreen, options: { title: '설정', tabBarLabel: '설정' } },
   },
 });
 
@@ -41,7 +42,6 @@ const RootStack = createNativeStackNavigator({
   },
   screens: {
     Tabs: { screen: Tabs, options: { headerShown: false } },
-    Settings: { screen: SettingsScreen, options: { title: '설정' } },
     RetroDetail: { screen: RetroDetailScreen, options: { title: '회고' } },
     Budget: { screen: BudgetScreen, options: { title: '예산' } },
     FixedCosts: { screen: FixedCostsScreen, options: { title: '고정비' } },

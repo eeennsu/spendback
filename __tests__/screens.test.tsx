@@ -613,12 +613,12 @@ describe('내역', () => {
     }
   });
 
-  test('카테고리 보기는 도넛과 같은 값의 표이고, 줄을 누르면 그 카테고리의 목록으로 간다', async () => {
+  test('차트 보기는 도넛과 같은 값의 표이고, 줄을 누르면 그 카테고리의 목록으로 간다', async () => {
     await addTransaction(db, expense({ memo: '점심 순대국', categoryId: 1 }));
     await addTransaction(db, expense({ memo: '편의점 커피', categoryId: 2, amount: 4500 }));
     await mount(<HistoryScreen />);
 
-    await fireEvent.press(await screen.findByRole('button', { name: '카테고리' }));
+    await fireEvent.press(await screen.findByRole('button', { name: '차트' }));
     expect(await screen.findByText('카테고리별 지출')).toBeOnTheScreen();
     expect(screen.queryByText('점심 순대국')).toBeNull();
     expect(
@@ -631,15 +631,15 @@ describe('내역', () => {
     expect(screen.getByLabelText('9월 지출 9,500원')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: '초기화' })).toBeOnTheScreen();
 
-    // 카테고리 보기로 돌아오면 눌러 건 카테고리 조건을 풀고 모든 카테고리의 몫을 보인다
-    await fireEvent.press(screen.getByRole('button', { name: '카테고리' }));
+    // 차트 보기로 돌아오면 눌러 건 카테고리 조건을 풀고 모든 카테고리의 몫을 보인다
+    await fireEvent.press(screen.getByRole('button', { name: '차트' }));
     expect(
       await screen.findByRole('button', { name: '카페·간식 32%, 4,500원, 내역 보기' }),
     ).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: '초기화' })).toBeNull();
   });
 
-  test('필터 결과가 비면 필터 초기화를 보인다', async () => {
+  test('필터 결과가 비면 검색 초기화를 보인다', async () => {
     await addTransaction(db, expense({ memo: '점심 순대국' }));
     useHistoryFilter
       .getState()
@@ -647,7 +647,29 @@ describe('내역', () => {
     await mount(<HistoryScreen />);
 
     expect(await screen.findByText('조건에 맞는 기록이 없어요')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: '필터 초기화' }));
+    await fireEvent.press(screen.getByRole('button', { name: '검색 초기화' }));
     expect(await screen.findByText('점심 순대국')).toBeOnTheScreen();
+  });
+
+  test('검색어는 지난 달 기록과 카테고리 이름에서도 찾고, 조건 줄에 검색어를 보인다', async () => {
+    await addTransaction(db, expense({ memo: '점심 순대국', date: '2026-08-20' }));
+    await addTransaction(db, expense({ memo: '편의점 커피', categoryId: 2, amount: 4500 }));
+    await addTransaction(db, expense({ memo: '택시' }));
+    useHistoryFilter
+      .getState()
+      .apply({ period: 'all', text: '순대', categoryIds: [], reasonTagIds: [] });
+    await mount(<HistoryScreen />);
+
+    expect(await screen.findByText('점심 순대국')).toBeOnTheScreen();
+    expect(screen.queryByText('택시')).toBeNull();
+    expect(screen.getByText('"순대"')).toBeOnTheScreen();
+
+    await act(() =>
+      useHistoryFilter
+        .getState()
+        .apply({ period: 'all', text: '카페', categoryIds: [], reasonTagIds: [] }),
+    );
+    expect(await screen.findByText('편의점 커피')).toBeOnTheScreen();
+    expect(screen.queryByText('점심 순대국')).toBeNull();
   });
 });

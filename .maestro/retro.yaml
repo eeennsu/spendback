@@ -17,7 +17,7 @@ name: 회고 열람
 - tapOn: '샘플 데이터 넣기.*'
 - assertVisible: '샘플 데이터를 넣을까요?'
 - tapOn: '넣기'
-- tapOn: '뒤로'
+- tapOn: '홈'
 - assertVisible: '남은 예산'
 
 # 회고 목록: 맨 위는 진행 중인 달이다. 아직 만들지 않은 끝난 달 중 가장 최근 달을 연다

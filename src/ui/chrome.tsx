@@ -132,7 +132,12 @@ export function TabHeader({ options, route }: BottomTabHeaderProps) {
   );
 }
 
-const TAB_ICONS = { Home: 'home', History: 'list', Retro: 'chart-pie' } as const;
+const TAB_ICONS = {
+  Home: 'home',
+  History: 'list',
+  Retro: 'chart-pie',
+  Settings: 'settings',
+} as const;
 
 /** 탭 바. 고른 탭은 brand 글자와 아이콘이다(색만이 아니라 선택됨 상태로도 알린다) */
 export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {

@@ -38,9 +38,9 @@ function OutlineBar(props: React.ComponentProps<typeof Rect> & { className: stri
 }
 
 /**
- * 조각 색. 큰 순서로 brand · 주황 · 청록 · 노랑 · 분홍(global.css의 차트 색)이고, 6번째("그 외 N개")는 옅은 회색이다.
- * 처음에는 가장 큰 조각만 brand이고 나머지를 회색 단계로 두었는데, 3번째부터 서로 구분되지 않았다(2026-10-05 사용자).
- * Tailwind는 글자 그대로 있는 클래스만 만들어 표로 둔다
+ * 조각 색. 큰 순서로 brand · 주황 · 청록 · 노랑 · 분홍 · 보라 · 하늘 · 갈색(global.css의 차트 색)이고, 그 뒤와 회고의
+ * "그 외 N개"는 옅은 회색이다. 처음에는 가장 큰 조각만 brand이고 나머지를 회색 단계로 두었는데, 3번째부터 서로
+ * 구분되지 않았다(2026-10-05 사용자). Tailwind는 글자 그대로 있는 클래스만 만들어 표로 둔다
  */
 const SLICE_CLASSES = [
   'stroke-brand',
@@ -48,21 +48,29 @@ const SLICE_CLASSES = [
   'stroke-chart-3',
   'stroke-chart-4',
   'stroke-chart-5',
+  'stroke-chart-6',
+  'stroke-chart-7',
+  'stroke-chart-8',
 ] as const;
 /** "그 외"의 회색. 색 조각보다 물러나 보이게 옅게 둔다 */
 const REST_OPACITY = 0.45;
 
-const sliceClass = (i: number) => SLICE_CLASSES[i] ?? 'stroke-fg-muted';
-const sliceOpacity = (i: number) => (i < SLICE_CLASSES.length ? 1 : REST_OPACITY);
+const colored = (i: number, rest: boolean) => !rest && i < SLICE_CLASSES.length;
+const sliceClass = (i: number, rest = false) =>
+  colored(i, rest) ? SLICE_CLASSES[i] : 'stroke-fg-muted';
+const sliceOpacity = (i: number, rest = false) => (colored(i, rest) ? 1 : REST_OPACITY);
 
-/** 조각 색 견본. 표의 줄 앞에 두어 조각과 줄을 잇는다(같은 %가 둘이어도 구분된다). 스크린 리더는 줄 글자를 읽는다 */
-export function Swatch({ index }: { index: number }) {
+/**
+ * 조각 색 견본. 표의 줄 앞에 두어 조각과 줄을 잇는다(같은 %가 둘이어도 구분된다). 스크린 리더는 줄 글자를 읽는다.
+ * rest는 여러 카테고리를 묶은 조각(회고의 "그 외")이다
+ */
+export function Swatch({ index, rest = false }: { index: number; rest?: boolean }) {
   return (
     <View accessibilityElementsHidden importantForAccessibility='no-hide-descendants'>
       <Svg width={12} height={12}>
         <Ring
-          className={sliceClass(index)}
-          strokeOpacity={sliceOpacity(index)}
+          className={sliceClass(index, rest)}
+          strokeOpacity={sliceOpacity(index, rest)}
           cx={6}
           cy={6}
           r={3}
@@ -70,7 +78,7 @@ export function Swatch({ index }: { index: number }) {
           strokeWidth={6}
         />
         {/* 옅은 회색 견본도 카드 바탕에서 보이게 테두리를 긋는다(5차 028) */}
-        {index >= SLICE_CLASSES.length && (
+        {!colored(index, rest) && (
           <Ring className='stroke-border' cx={6} cy={6} r={5.5} fill='none' strokeWidth={1} />
         )}
       </Svg>
@@ -78,8 +86,8 @@ export function Swatch({ index }: { index: number }) {
   );
 }
 
-/** key는 이름이 아니라 카테고리 id로 만든다. 이름은 겹칠 수 있다 */
-export type Slice = { key: string; label: string; amount: number };
+/** key는 이름이 아니라 카테고리 id로 만든다. 이름은 겹칠 수 있다. rest는 여러 카테고리를 묶은 조각이다 */
+export type Slice = { key: string; label: string; amount: number; rest?: boolean };
 
 /**
  * 카테고리 도넛. 조각마다 바깥에 %를 적고, 같은 값의 표가 차트의 대체 텍스트다(DESIGN.md 4.4). 색은 순위를 따른다:
@@ -108,8 +116,8 @@ export function Donut({ slices, percents }: { slices: Slice[]; percents: string[
           return [
             <Ring
               key={`ring-${slice.key}`}
-              className={sliceClass(i)}
-              strokeOpacity={sliceOpacity(i)}
+              className={sliceClass(i, slice.rest)}
+              strokeOpacity={sliceOpacity(i, slice.rest)}
               cx={size / 2}
               cy={size / 2}
               r={r}

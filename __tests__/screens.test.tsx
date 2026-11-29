@@ -889,17 +889,23 @@ describe('내역', () => {
     });
   });
 
-  test('차트에서 목록으로 돌아오면 목록을 새로 그려 끈적한 날짜 머리 위치를 새로 잰다', async () => {
-    // 같은 목록에서 stickyHeaderIndices만 []와 머리 목록 사이로 바꾸면 날짜 머리가 아래 줄 자리에 겹쳐
-    // 그려졌다(에뮬레이터 다크, 평가 2회차. 스크롤하면 풀린다)
+  test('차트 보기에서도 끈적한 칸을 비우지 않아 스크롤 값이 끊기지 않고, 보기 칩은 다시 만들어지지 않는다', async () => {
+    // ScrollView는 stickyHeaderIndices가 비면 스크롤 애니메이션 값을 떼어 낸다. 차트 보기([])에서 스크롤한 뒤 목록으로
+    // 돌아오면 날짜 머리가 옛 스크롤 값으로 아래 줄 자리에 겹쳐 그려졌다(평가 2회차, 스크롤하면 풀린다).
+    // 목록을 통째로 새로 그리면 풀리지만 보기 칩도 새로 생겨 TalkBack 포커스가 떨어진다(리뷰)
     await addTransaction(db, expense({ memo: '점심 순대국' }));
     await mount(<HistoryScreen />);
-    const before = await screen.findByTestId('history-list');
+    const list = await screen.findByTestId('history-list');
+    const chip = screen.getByRole('button', { name: '목록' });
 
     await fireEvent.press(screen.getByRole('button', { name: '차트' }));
+    expect(await screen.findByText('카테고리별 지출')).toBeOnTheScreen();
+    expect(screen.getByTestId('history-list').props.stickyHeaderIndices).not.toEqual([]);
+
     await fireEvent.press(screen.getByRole('button', { name: '목록' }));
     expect(await screen.findByText('점심 순대국')).toBeOnTheScreen();
-    expect(screen.getByTestId('history-list')).not.toBe(before);
+    expect(screen.getByRole('button', { name: '목록' })).toBe(chip);
+    expect(screen.getByTestId('history-list')).toBe(list);
   });
 
   test('필터 결과가 비면 검색 초기화를 보인다', async () => {

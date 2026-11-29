@@ -47,6 +47,9 @@ type Entry = {
   tx: TransactionRow | undefined;
 };
 
+/** 카테고리 보기의 칸: 도넛과 표, 그리고 높이 0의 끝 칸(FlatList의 stickyHeaderIndices 주석) */
+type ChartCell = { key: 'chart' | 'chart-end' };
+
 /**
  * 내역(PRD 4.5, docs/DESIGN.md 4.4). 헤더 가운데에 달 옮기기(‹ 10월 ›), 위에 기간 합계, 적용 중인 조건, 목록/카테고리 보기.
  * 목록은 날짜별 묶음이고 줄을 누르면 수정 시트다. 카테고리 보기는 도넛과 표이고 줄을 누르면 그 카테고리의 목록이다
@@ -57,7 +60,7 @@ export function HistoryScreen() {
   const lists = useLists();
   const { filter, apply, clear, showMonth, view, setView } = useHistoryFilter();
   // 고른 탭을 다시 누르면 맨 위로 간다
-  const list = useRef<FlatList<Entry>>(null);
+  const list = useRef<FlatList<Entry | ChartCell>>(null);
   useScrollToTop(list);
   // 검색어가 이름에 든 카테고리. 이름은 목록이 들고 있어 여기서 고른다
   const query = filter.text?.trim().toLowerCase() ?? '';
@@ -139,6 +142,8 @@ export function HistoryScreen() {
     ...section.data.map(tx => ({ key: String(tx.id), section, tx })),
   ]);
   const sticky = entries.flatMap((entry, index) => (entry.tx ? [] : [index + 1]));
+  const chartCells: ChartCell[] =
+    data.rows.length > 0 ? [{ key: 'chart' }, { key: 'chart-end' }] : [];
   const expense = data.rows.filter(r => r.type === 'expense').reduce((n, r) => n + r.amount, 0);
   const income = data.rows.filter(r => r.type === 'income').reduce((n, r) => n + r.amount, 0);
   const category = (id: number) => lists.names.categories.get(id) ?? '카테고리';
@@ -209,36 +214,25 @@ export function HistoryScreen() {
   return (
     <View className='flex-1 bg-canvas'>
       <FlatList
-        // 보기를 바꾸면 목록을 새로 그린다. 같은 목록에서 stickyHeaderIndices만 바꾸면 끈적한 날짜 머리가 옛 스크롤 값으로
-        // 아래 줄 자리에 겹쳐 그려졌다(에뮬레이터, 평가 2회차. 스크롤하면 풀린다)
-        key={view}
         testID='history-list'
         ref={list}
         className='flex-1 bg-canvas'
         contentContainerClassName='px-4 pb-6 pt-1'
-        // 카테고리 보기는 목록을 비우고 빈 자리에 도넛을 그린다. 머리(달 옮기기, 합계)와 스크롤은 그대로다
-        data={view === 'list' ? entries : []}
-        keyExtractor={entry => entry.key}
-        stickyHeaderIndices={view === 'list' ? sticky : []}
+        // 카테고리 보기는 날짜 줄 대신 도넛 칸과 높이 0의 끝 칸을 그린다. 머리(달 옮기기, 합계)와 스크롤은 그대로다
+        data={view === 'list' ? entries : chartCells}
+        keyExtractor={cell => cell.key}
+        // ScrollView는 끈적한 칸이 없으면 스크롤 애니메이션 값을 떼어 낸다. 카테고리 보기에서 스크롤한 뒤 목록으로 돌아오면
+        // 날짜 머리가 옛 스크롤 값으로 아래 줄 자리에 겹쳐 그려졌다(에뮬레이터, 평가 2회차. 스크롤하면 풀린다). 그래서 끝 칸
+        // (머리 0 · 도넛 1 · 끝 2)을 끈적하게 둬 값을 이어 붙인다. 내용 맨 끝이라 붙을 일은 없다. 목록을 key로 새로 그리면
+        // 보기 칩도 새로 생겨 TalkBack 포커스가 떨어진다
+        stickyHeaderIndices={view === 'list' ? sticky : chartCells.length > 0 ? [2] : []}
         // Android FlatList는 화면 밖 줄을 네이티브에서 떼어 둔다(removeClippedSubviews 기본 켜짐). 그 상태로 빈 상태(카테고리
         // 보기)와 끈적한 머리가 있는 목록을 오가면 Fabric이 줄을 없는 자리에 끼우다 죽었다("addViewAt: failed to insert
         // view", 에뮬레이터). 한 달 기록은 수십 줄이라 떼어 두지 않아도 된다
         removeClippedSubviews={false}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          view === 'chart' && data.rows.length > 0 ? (
-            <CategoryShare
-              rows={data.rows}
-              type={filter.type}
-              category={category}
-              colorOf={colorOf}
-              onPick={categoryIds => {
-                apply({ ...filter, categoryIds });
-                setView('list');
-                toTop();
-              }}
-            />
-          ) : isFiltered(filter) ? (
+          isFiltered(filter) ? (
             <Empty
               title='조건에 맞는 기록이 없어요'
               action={
@@ -274,14 +268,30 @@ export function HistoryScreen() {
             <Empty title={`${label}에는 기록이 없어요`} />
           )
         }
-        renderItem={({ item }) => (
-          <HistoryItem
-            entry={item}
-            category={category}
-            lookOf={id => lists.looks.get(id)}
-            onPress={id => navigation.navigate('Entry', { transactionId: id })}
-          />
-        )}
+        renderItem={({ item }) =>
+          'section' in item ? (
+            <HistoryItem
+              entry={item}
+              category={category}
+              lookOf={id => lists.looks.get(id)}
+              onPress={id => navigation.navigate('Entry', { transactionId: id })}
+            />
+          ) : item.key === 'chart' ? (
+            <CategoryShare
+              rows={data.rows}
+              type={filter.type}
+              category={category}
+              colorOf={colorOf}
+              onPick={categoryIds => {
+                apply({ ...filter, categoryIds });
+                setView('list');
+                toTop();
+              }}
+            />
+          ) : (
+            <View />
+          )
+        }
       />
     </View>
   );

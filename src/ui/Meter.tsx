@@ -43,11 +43,14 @@ export function Meter({
         size === 'md' ? 'h-3' : 'h-2',
       )}
     >
-      {/* DS에 warning 채움 색이 없어 글자색(fg-warning)을 채움으로 쓴다. 표면 위 4.5:1인 색이라 트랙과도 떨어진다 */}
+      {/*
+        DS에 warning 채움 색이 없어 글자색(fg-warning)을 채움으로 쓴다. 표면 위 4.5:1인 색이라 트랙과도 떨어진다.
+        다크의 청록 brand는 트랙(surface-muted)과 2.62:1이라 밝은 글자색(fg-brand, 6.85:1)으로 채운다(docs/DESIGN.md 2장)
+      */}
       <View
         className={cn(
           'h-full rounded-full',
-          over ? 'bg-danger' : warning ? 'bg-fg-warning' : 'bg-brand',
+          over ? 'bg-danger' : warning ? 'bg-fg-warning' : 'bg-brand dark:bg-fg-brand',
         )}
         style={fill}
       />

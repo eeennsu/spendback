@@ -123,4 +123,12 @@ describe('Meter', () => {
     if (typeof fill === 'string') throw new Error('막대가 없다');
     expect(fill).toHaveStyle({ width: '100%', backgroundColor: DANGER });
   });
+
+  test('다크의 막대는 트랙과 3:1이 넘게 밝은 fg-brand로 찬다', async () => {
+    await mount(<Meter label='예산' valueText='66%' ratio={0.66} />, 'dark');
+
+    const [fill] = screen.getByRole('progressbar').children;
+    if (typeof fill === 'string') throw new Error('막대가 없다');
+    expect(fill).toHaveStyle({ backgroundColor: '#4cc3a5' });
+  });
 });

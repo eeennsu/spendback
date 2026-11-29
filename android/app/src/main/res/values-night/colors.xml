@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="canvas">#09090B</color>
-    <color name="brand">#206FEA</color>
+    <color name="canvas">#0E1110</color>
+    <!-- 다크는 채움 brand(#107460)가 어두운 대화상자 · 카드 위 3:1에 못 미쳐 fg-brand 다크 값을 쓴다 -->
+    <color name="brand">#4CC3A5</color>
 </resources>

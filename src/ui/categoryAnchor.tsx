@@ -26,7 +26,8 @@ export const COLOR_ANCHOR: Record<CategoryColor, { bg: string; fg: string }> = {
 };
 
 /**
- * 카테고리 줄 앞 앵커. 옅은 카테고리 색 바탕에 같은 색 아이콘이고, 색이 없으면 surface-muted 바탕에 fg-muted 아이콘이다.
+ * 카테고리 줄 앞 앵커. 옅은 카테고리 색 바탕에 같은 색 아이콘이고, 색이 없으면 surface-muted(다크는 surface-hover) 바탕에
+ * fg-muted 아이콘이다.
  * 이모지 앵커는 같은 바탕 위 이모지다. 줄 이름이 카테고리를 읽으므로 스크린 리더에서 숨긴다
  */
 export function CategoryAnchor({ look }: { look: AnchorLook }) {
@@ -36,7 +37,8 @@ export function CategoryAnchor({ look }: { look: AnchorLook }) {
       testID='category-anchor'
       accessibilityElementsHidden
       importantForAccessibility='no-hide-descendants'
-      className={cn(ANCHOR_SHAPE, color?.bg ?? 'bg-surface-muted')}
+      // 다크의 surface-muted는 카드와 1.13이라 모양이 묻힌다. 한 단 밝은 DS surface-hover를 쓴다(docs/DESIGN.md 2장)
+      className={cn(ANCHOR_SHAPE, color?.bg ?? 'bg-surface-muted dark:bg-surface-hover')}
     >
       {'icon' in look.glyph ? (
         <Icon svg={CATEGORY_ICON_COMPONENTS[look.glyph.icon]} tone='muted' className={color?.fg} />

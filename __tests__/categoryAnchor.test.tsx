@@ -32,14 +32,14 @@ test('색 1 · utensils는 chart-2의 옅은 바탕 둥근 사각에 utensils �
   expect(COLOR_ANCHOR[1].bg).toBe('bg-chart-2-subtle');
   // 크기 · 모서리는 DS 키(size-8 · rounded-md)다. 앱이 간격 8을 28로 줄였다(global.css 밀도)
   expect(anchor()).toHaveStyle({
-    backgroundColor: '#fceae3',
+    backgroundColor: '#fce5dc',
     width: 28,
     height: 28,
     borderRadius: 12,
   });
   expect(paths()).toEqual(utensils);
   // DS Icon className의 앱 색이 tone(fg-muted)을 이긴다
-  expect(stroke()).toBe('#d65f2f');
+  expect(stroke()).toBe('#d15d2e');
 });
 
 test('색이 없고 이름이 이모지로 시작하면 회색 바탕에 그 이모지다', async () => {

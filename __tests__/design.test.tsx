@@ -1,4 +1,4 @@
-import { Box, Chip, Text } from '@eeennsu/native';
+import { Box, Chip, Icon, Text } from '@eeennsu/native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
@@ -178,7 +178,33 @@ describe('카테고리 앵커 대비(비텍스트 3:1)', () => {
     async scheme => {
       await mount(<CategoryAnchor look={{ color: null, glyph: { icon: 'tag' } }} />, scheme);
       const { bg, stroke } = anchorColors();
-      expect(bg).toBe(scheme === 'light' ? SURFACE_MUTED : '#27272a');
+      // 다크는 surface-muted가 카드와 1.13이라 한 단 밝은 DS surface-hover를 쓴다
+      expect(bg).toBe(scheme === 'light' ? SURFACE_MUTED : '#3f3f46');
+      expect(contrast(stroke, bg)).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  // 바탕이 카드에 묻히면 둥근 사각 모양이 사라진다(평가 1회차: 라이트 노랑 1.11, 다크 회색 1.13)
+  const SURFACE = { light: '#ffffff', dark: '#1a1e1d' };
+
+  test.each(
+    [...CATEGORY_COLORS, null].flatMap(color =>
+      (['light', 'dark'] as const).map(scheme => [color, scheme] as const),
+    ),
+  )('슬롯 %s의 바탕은 %s 카드와 1.2:1 이상 떨어진다', async (color, scheme) => {
+    await mount(<CategoryAnchor look={{ color, glyph: { icon: 'tag' } }} />, scheme);
+    expect(contrast(anchorColors().bg, SURFACE[scheme])).toBeGreaterThanOrEqual(1.2);
+  });
+
+  test.each(['light', 'dark'] as const)(
+    '밀린 고정비 앵커 바탕(warning-subtle)은 %s 카드와 1.2:1 이상이고 아이콘과 3:1 이상이다',
+    async scheme => {
+      await mount(<Icon name='calendar' tone='warning' variant='soft' />, scheme);
+      const root = screen.toJSON();
+      if (!root || Array.isArray(root)) throw new Error('루트가 하나가 아니다');
+      const bg = (root.props.style as { backgroundColor?: string }).backgroundColor ?? '';
+      const stroke = JSON.stringify(root).match(/"stroke":"(#[0-9a-f]{6})"/)?.[1] ?? '';
+      expect(contrast(bg, SURFACE[scheme])).toBeGreaterThanOrEqual(1.2);
       expect(contrast(stroke, bg)).toBeGreaterThanOrEqual(3);
     },
   );

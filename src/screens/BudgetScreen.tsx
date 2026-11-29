@@ -1,13 +1,14 @@
 import { Button, Card, Input, Label, Stack, Text } from '@eeennsu/native';
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { ScrollView, View } from 'react-native-css/components';
 
 import { type BudgetRow, allBudgets, setBudget } from '../db/budgets';
 import type { CategoryRow } from '../db/lists';
 import { budgetForMonth } from '../domain/budget';
 import { anchorLook } from '../domain/categoryLook';
-import { amountText, editAmount } from '../domain/entry';
+import { amountText, editAmount, leadingEmoji } from '../domain/entry';
 import { formatWon } from '../domain/format';
 import { mutate, useQuery, useToday } from '../state/data';
 import { useLists } from '../state/lists';
@@ -49,6 +50,9 @@ function BudgetForm({
   categories: CategoryRow[];
 }) {
   const navigation = useNavigation();
+  // 큰 글자(130% 이상)에서는 카테고리 금액 칸을 이름 아래 줄로 내린다. 한 줄에 앵커 · 이름(96) · 칸 · "원"을 두면 칸이
+  // 좁아져 200%에서 "300,000"의 앞자리가 잘렸다(평가 1회차). 130% 아래면 7자리("1,000,000")가 한 줄 칸에 들어간다
+  const stacked = useWindowDimensions().fontScale >= 1.3;
   const [total, setTotal] = useState(current ? String(current.total) : '');
   const [perCategory, setPerCategory] = useState<Record<number, string>>(() =>
     Object.fromEntries((current?.categoryBudgets ?? []).map(c => [c.categoryId, String(c.amount)])),
@@ -115,17 +119,24 @@ function BudgetForm({
           </Stack>
           {categories.map(category => {
             const value = perCategory[category.id] ?? '';
-            return (
-              <Stack key={category.id} direction='row' align='center' className='gap-3'>
+            const name = (
+              <>
                 <CategoryAnchor look={anchorLook(category)} />
-                <Stack className='w-24'>
-                  <Label htmlFor={`category-${category.id}`}>{category.name}</Label>
+                <Stack className={stacked ? 'flex-1' : 'w-24'}>
+                  {/* 이모지 앵커면 이름에서 이모지를 뗀다(이모지뿐인 이름은 그대로, leadingEmoji) */}
+                  <Label htmlFor={`category-${category.id}`}>
+                    {leadingEmoji(category.name).rest}
+                  </Label>
                   {category.hidden && (
                     <Text size='sm' tone='muted'>
                       숨김
                     </Text>
                   )}
                 </Stack>
+              </>
+            );
+            const field = (
+              <>
                 <Input
                   id={`category-${category.id}`}
                   label={`${category.name} 예산`}
@@ -138,6 +149,21 @@ function BudgetForm({
                   className='flex-1 pl-4 pr-4 tabular-nums'
                 />
                 <Text>원</Text>
+              </>
+            );
+            return stacked ? (
+              <Stack key={category.id} className='gap-1'>
+                <Stack direction='row' align='center' className='gap-3'>
+                  {name}
+                </Stack>
+                <Stack direction='row' align='center' className='gap-3'>
+                  {field}
+                </Stack>
+              </Stack>
+            ) : (
+              <Stack key={category.id} direction='row' align='center' className='gap-3'>
+                {name}
+                {field}
               </Stack>
             );
           })}

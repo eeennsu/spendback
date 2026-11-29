@@ -14,6 +14,7 @@ import {
   setReasonTagHidden,
 } from '../db/lists';
 import type { AnchorLook } from '../domain/categoryLook';
+import { leadingEmoji } from '../domain/entry';
 import { mutate, read } from '../state/data';
 import { useLists } from '../state/lists';
 import { CategoryAnchor } from '../ui/categoryAnchor';
@@ -192,12 +193,14 @@ function EditableRow({
       </Stack>
     );
   }
+  // 이모지 앵커면 보이는 이름에서 이모지를 뗀다(이모지뿐인 이름은 그대로). 이름 바꾸기 칸과 스크린 리더 이름은 전체 이름이다
+  const display = look && 'emoji' in look.glyph ? leadingEmoji(item.name).rest : item.name;
   // 동작이 둘(이름 바꾸기, 입력에 보이기)이라 줄 전체를 스위치로 만들지 않고 컨트롤마다 이름을 준다(DESIGN.md 3.7)
   return (
     <Row compact>
       {look && <CategoryAnchor look={look} />}
       <Text tone={item.hidden ? 'muted' : 'default'} className='flex-1'>
-        {item.hidden ? `${item.name} · 숨김` : item.name}
+        {item.hidden ? `${display} · 숨김` : display}
       </Text>
       <IconButton
         icon='pencil'

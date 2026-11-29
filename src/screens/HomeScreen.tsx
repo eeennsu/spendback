@@ -283,9 +283,10 @@ function CategoryBudget({
         {look && <CategoryAnchor look={look} />}
         <Stack className='flex-1 gap-1'>
           <Text>{name}</Text>
-          <Text size='sm' tone={over ? 'danger' : 'muted'} className='tabular-nums'>
+          {/* 큰 글자에서 두 줄이 되면 "원"이 금액과 떨어지지 않게 낱말 사이에서만 바꾼다(DESIGN.md 3.4) */}
+          <Prose size='sm' tone={over ? 'danger' : 'muted'} className='tabular-nums'>
             {over ? `${formatWon(spent - budget)} 초과` : formatWonFraction(spent, budget)}
-          </Text>
+          </Prose>
         </Stack>
         {/* lg: 이번 달 지출 금액(xl)보다 한 단 가볍게 둔다 */}
         <Text size='lg' tone={tone} className='tabular-nums'>

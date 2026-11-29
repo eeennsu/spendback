@@ -2,6 +2,7 @@ import { usePreventRemove } from '@react-navigation/native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { eq, inArray } from 'drizzle-orm';
 import { type ReactElement, type ReactNode, useState } from 'react';
+import { Dimensions, Platform } from 'react-native';
 
 import { registerGlobalCss } from '../jest/css';
 import { db } from '../src/db';
@@ -25,6 +26,7 @@ import { HomeScreen } from '../src/screens/HomeScreen';
 import { TaggingScreen } from '../src/screens/TaggingScreen';
 import { mutate } from '../src/state/data';
 import { useHistoryFilter } from '../src/state/ui';
+import { keepWords } from '../src/ui/prose';
 
 /**
  * 홈, 입력 시트, 내역(docs/DESIGN.md 4.2~4.4). 앱과 같은 drizzle 드라이버를 Node 내장 SQLite로 잇고(jest/db.ts),
@@ -226,6 +228,20 @@ describe('홈', () => {
       backgroundColor: BRAND_HOVER,
       opacity: 1,
     });
+  });
+
+  test('카테고리 예산의 금액 분수는 Android에서 "원"이 금액과 떨어져 줄을 바꾸지 않는다', async () => {
+    // Android RN Text는 숫자와 한글 사이에서도 줄을 바꿔 큰 글자에서 "원"이 혼자 내려갔다(평가 1회차)
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await setBudget(db, '2026-09', 1200000, [{ categoryId: 3, amount: 120000 }]);
+      await addTransaction(db, expense({ amount: 83600, categoryId: 3 }));
+      await mount(<HomeScreen />);
+
+      expect(await screen.findByText(keepWords('83,600 / 120,000원'))).toBeOnTheScreen();
+    } finally {
+      os.restore();
+    }
   });
 
   test('카테고리 예산은 사용률을 큰 숫자로 쓰고, 90%부터 warning, 넘으면 danger다', async () => {
@@ -923,14 +939,78 @@ describe('카테고리', () => {
     expect(await screen.findByLabelText('식비 이름 바꾸기')).toBeOnTheScreen();
     expect(screen.getAllByTestId(ANCHOR, HIDDEN)).toHaveLength(rows.length);
   });
+
+  test('이모지 앵커인 카테고리는 이름에서 이모지를 떼어 보이고, 이름 바꾸기 칸은 전체 이름이다', async () => {
+    await emojiCategories();
+    try {
+      await mount(<CategoriesScreen />);
+
+      expect(await screen.findByText('개인 용돈')).toBeOnTheScreen();
+      expect(screen.queryByText('💰 개인 용돈')).toBeNull();
+      // 이모지뿐인 이름은 떼지 않는다(앵커는 tag)
+      expect(screen.getByText('🐶')).toBeOnTheScreen();
+
+      await fireEvent.press(screen.getByRole('button', { name: '💰 개인 용돈 이름 바꾸기' }));
+      expect(screen.getByLabelText('새 이름').props.value).toBe('💰 개인 용돈');
+    } finally {
+      await act(() => screen.unmount());
+      await restoreEmojiCategories();
+    }
+  });
 });
 
+/** 카페·간식(2)을 아이콘 없는 "💰 개인 용돈"으로, 배달(3)을 이모지뿐인 "🐶"로 바꾼다 */
+async function emojiCategories() {
+  await renameCategory(db, 2, '💰 개인 용돈');
+  await setCategoryIcon(db, 2, null);
+  await renameCategory(db, 3, '🐶');
+  await setCategoryIcon(db, 3, null);
+}
+
+async function restoreEmojiCategories() {
+  await renameCategory(db, 2, '카페·간식');
+  await setCategoryIcon(db, 2, 'coffee');
+  await renameCategory(db, 3, '배달');
+  await setCategoryIcon(db, 3, 'bike');
+}
+
 describe('예산', () => {
+  afterEach(() => {
+    Dimensions.set({ window: { ...Dimensions.get('window'), fontScale: 2 } });
+  });
+
   test('보이는 지출 카테고리의 금액 칸마다 앞에 앵커가 있다', async () => {
     const rows = await db.select().from(categories).where(eq(categories.type, 'expense'));
     await mount(<BudgetScreen />);
 
     expect(await screen.findByLabelText('식비')).toBeOnTheScreen();
     expect(screen.getAllByTestId(ANCHOR, HIDDEN)).toHaveLength(rows.filter(r => !r.hidden).length);
+  });
+
+  // 앵커가 줄 폭을 가져가 글자 200%에서 "300,000"의 앞자리가 잘렸다(평가 1회차)
+  test('큰 글자(130% 이상)에서는 금액 칸을 이름 아래 줄로 내리고, 보통 글자에서는 한 줄이다', async () => {
+    await mount(<BudgetScreen />);
+    const [anchor] = await screen.findAllByTestId(ANCHOR, HIDDEN);
+    expect(within(anchor.parent!).queryByText('원')).toBeNull();
+
+    await act(() => {
+      Dimensions.set({ window: { ...Dimensions.get('window'), fontScale: 1 } });
+    });
+    const [inline] = screen.getAllByTestId(ANCHOR, HIDDEN);
+    expect(within(inline.parent!).getByText('원')).toBeOnTheScreen();
+  });
+
+  test('이모지 앵커인 카테고리는 이름에서 이모지를 뗀다(이모지뿐인 이름은 그대로)', async () => {
+    await emojiCategories();
+    try {
+      await mount(<BudgetScreen />);
+
+      expect(await screen.findByText('개인 용돈')).toBeOnTheScreen();
+      expect(screen.queryByText('💰 개인 용돈')).toBeNull();
+      expect(screen.getByText('🐶')).toBeOnTheScreen();
+    } finally {
+      await act(() => screen.unmount());
+      await restoreEmojiCategories();
+    }
   });
 });

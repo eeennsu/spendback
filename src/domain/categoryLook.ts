@@ -83,7 +83,7 @@ export function defaultLook(c: {
 }
 
 // DB의 color는 number | null이다. 1~7 밖의 값은 없는 색으로 본다
-const asColor = (n: number | null) => CATEGORY_COLORS.find(c => c === n) ?? null;
+export const asColor = (n: number | null) => CATEGORY_COLORS.find(c => c === n) ?? null;
 
 type ColorRow = { id: number; type: 'expense' | 'income'; color: number | null };
 

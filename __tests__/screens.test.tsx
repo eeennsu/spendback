@@ -672,6 +672,71 @@ describe('내역', () => {
     expect(screen.queryByRole('button', { name: '초기화' })).toBeNull();
   });
 
+  describe('차트 색은 순위가 아니라 카테고리를 따른다', () => {
+    // global.css의 라이트 chart-2(주황)·chart-3(파랑)과 그 외 조각의 흐린 회색 투명도
+    const ORANGE = '#eb6834';
+    const BLUE = '#257de0';
+    const SURFACE = '#ffffff';
+    const idOf = async (type: 'expense' | 'income', name: string) =>
+      (await db.select().from(categories)).find(c => c.type === type && c.name === name)!.id;
+    // 차트는 스크린 리더에서 숨겨 두어 숨긴 요소까지 찾는다
+    const ringOf = (testID: string) =>
+      screen.getByTestId(testID, { includeHiddenElements: true }).props;
+    /** react-native-svg가 받은 stroke는 ARGB 정수다. 비교하기 쉽게 #rrggbb로 바꾼다 */
+    const stroke = (testID: string) =>
+      `#${(ringOf(testID).stroke.payload & 0xffffff).toString(16).padStart(6, '0')}`;
+    const chart = async () => {
+      await mount(<HistoryScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: '차트' }));
+    };
+
+    test.each([
+      ['1위', [90000, 5000, 4000]],
+      ['3위', [3000, 5000, 4000]],
+    ])('식비는 %s여도 같은 색이다', async (_rank, amounts) => {
+      const ids = [
+        await idOf('expense', '식비'),
+        await idOf('expense', '교통'),
+        await idOf('expense', '쇼핑'),
+      ];
+      for (const [i, id] of ids.entries()) {
+        await addTransaction(db, expense({ categoryId: id, amount: amounts[i] }));
+      }
+      await chart();
+      expect(stroke(`swatch-category-${ids[0]}`)).toBe(ORANGE);
+      expect(stroke(`slice-category-${ids[0]}`)).toBe(ORANGE);
+      expect(stroke(`swatch-category-${ids[1]}`)).toBe(BLUE);
+    });
+
+    test('색이 없는 카테고리만 있는 달도 조각이 흐린 회색이고 사이에 틈이 있다', async () => {
+      const leisure = await idOf('expense', '문화·여가');
+      const medical = await idOf('expense', '의료·건강');
+      await addTransaction(db, expense({ categoryId: leisure, amount: 8000 }));
+      await addTransaction(db, expense({ categoryId: medical, amount: 2000 }));
+      await chart();
+      for (const id of [leisure, medical]) {
+        expect(ringOf(`slice-category-${id}`).strokeOpacity).toBe(0.45);
+        expect(ringOf(`swatch-category-${id}`).strokeOpacity).toBe(0.45);
+        expect(stroke(`gap-category-${id}`)).toBe(SURFACE);
+      }
+      // 회색 조각은 견본에 테두리 고리가 하나 더 있다
+      expect(stroke(`slice-category-${leisure}`)).not.toBe(ORANGE);
+    });
+
+    test('수입 도넛은 수입 카테고리의 정렬 순서대로 슬롯 1·2를 준다', async () => {
+      const salary = await idOf('income', '급여');
+      const side = await idOf('income', '부수입');
+      await addTransaction(db, expense({ type: 'income', categoryId: side, amount: 90000 }));
+      await addTransaction(db, expense({ type: 'income', categoryId: salary, amount: 10000 }));
+      useHistoryFilter
+        .getState()
+        .apply({ period: 'month', type: 'income', categoryIds: [], reasonTagIds: [] });
+      await chart();
+      expect(stroke(`swatch-category-${salary}`)).toBe(ORANGE);
+      expect(stroke(`swatch-category-${side}`)).toBe(BLUE);
+    });
+  });
+
   test('필터 결과가 비면 검색 초기화를 보인다', async () => {
     await addTransaction(db, expense({ memo: '점심 순대국' }));
     useHistoryFilter

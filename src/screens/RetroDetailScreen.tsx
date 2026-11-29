@@ -7,6 +7,7 @@ import { allBudgets } from '../db/budgets';
 import { findRetrospective } from '../db/retrospectives';
 import { getSetting } from '../db/settings';
 import { firstRecordDate, transactionsBetween } from '../db/transactions';
+import { asColor } from '../domain/categoryLook';
 import { addDays } from '../domain/date';
 import { changeDriver, computeFacts } from '../domain/facts';
 import { fixedCostChecklist, paymentDate } from '../domain/fixedCost';
@@ -164,6 +165,7 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
         name: categoryName(driver.categoryId),
       },
     );
+  const colorOf = (id: number) => asColor(lists.categories.find(c => c.id === id)?.color ?? null);
   const top = facts.categories.slice(0, 5);
   const others = facts.categories.slice(5);
   const rest = others.reduce((n, c) => n + c.amount, 0);
@@ -173,9 +175,10 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
       key: `category-${c.categoryId}`,
       label: categoryName(c.categoryId),
       amount: c.amount,
+      color: colorOf(c.categoryId),
     })),
     ...(rest > 0
-      ? [{ key: 'rest', label: `그 외 ${others.length}개`, amount: rest, rest: true }]
+      ? [{ key: 'rest', label: `그 외 ${others.length}개`, amount: rest, rest: true, color: null }]
       : []),
   ];
   const percents = slices.map(s =>
@@ -276,7 +279,7 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
           <View>
             {slices.map((slice, i) => (
               <Row key={slice.key}>
-                <Swatch index={i} rest={slice.rest} />
+                <Swatch color={slice.color} rest={slice.rest} testID={`swatch-${slice.key}`} />
                 <Text className='flex-1'>{slice.label}</Text>
                 {/* 금액 자릿수가 달라도 % 열이 곧게 서게 폭을 정한다 */}
                 <Text size='sm' tone='muted' className='w-12 text-right tabular-nums'>

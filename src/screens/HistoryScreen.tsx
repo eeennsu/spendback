@@ -10,6 +10,7 @@ import {
   firstRecordDate,
   lastRecordDate,
 } from '../db/transactions';
+import { CATEGORY_COLORS, type CategoryColor, asColor } from '../domain/categoryLook';
 import { addMonths } from '../domain/date';
 import {
   categoryShares,
@@ -136,6 +137,14 @@ export function HistoryScreen() {
   const expense = data.rows.filter(r => r.type === 'expense').reduce((n, r) => n + r.amount, 0);
   const income = data.rows.filter(r => r.type === 'income').reduce((n, r) => n + r.amount, 0);
   const category = (id: number) => lists.names.categories.get(id) ?? '카테고리';
+  // 지출은 카테고리의 색이고, 수입은 색이 없어 수입 카테고리의 정렬 순서대로 슬롯을 준다(숨긴 것도 세어 다른 색이 바뀌지 않게)
+  const colorOf = (id: number) => {
+    const found = lists.categories.find(c => c.id === id);
+    if (found?.type !== 'income') return asColor(found?.color ?? null);
+    return (
+      CATEGORY_COLORS[lists.categories.filter(c => c.type === 'income').indexOf(found)] ?? null
+    );
+  };
   // 이모지가 있는 카테고리가 하나라도 보이면 모든 줄에 같은 폭의 이모지 칸을 둬 글자의 왼쪽 끝을 맞춘다
   const glyphs = data.rows.some(r => leadingEmoji(category(r.categoryId)).emoji !== undefined);
   const conditions = [
@@ -215,6 +224,7 @@ export function HistoryScreen() {
               rows={data.rows}
               type={filter.type}
               category={category}
+              colorOf={colorOf}
               onPick={categoryIds => {
                 apply({ ...filter, categoryIds });
                 setView('list');
@@ -364,11 +374,13 @@ function CategoryShare({
   rows,
   type,
   category,
+  colorOf,
   onPick,
 }: {
   rows: TransactionRow[];
   type: 'expense' | 'income' | undefined;
   category: (id: number) => string;
+  colorOf: (id: number) => CategoryColor | null;
   onPick: (categoryIds: number[]) => void;
 }) {
   const kind = type === 'income' ? 'income' : 'expense';
@@ -381,6 +393,7 @@ function CategoryShare({
     key: `category-${c.categoryId}`,
     label: category(c.categoryId),
     amount: c.amount,
+    color: colorOf(c.categoryId),
     ids: [c.categoryId],
   }));
   const percents = slices.map(slice => formatPercent(slice.amount, total));
@@ -403,7 +416,7 @@ function CategoryShare({
               label={`${leadingEmoji(slice.label).rest} ${percents[i]}, ${formatWon(slice.amount)}, 내역 보기`}
               onPress={() => onPick(slice.ids)}
             >
-              <Swatch index={i} />
+              <Swatch color={slice.color} testID={`swatch-${slice.key}`} />
               <Text className='flex-1'>{slice.label}</Text>
               {/* 금액 자릿수가 달라도 % 열이 곧게 서게 폭을 정한다 */}
               <Text size='sm' tone='muted' className='w-12 text-right tabular-nums'>

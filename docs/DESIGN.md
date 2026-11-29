@@ -280,7 +280,7 @@ SAFE(이 앱에서 기본이 맞는 것):
 - 글꼴은 Pretendard다. DS native 컴포넌트가 `font-sans`로 요청하고 앱이 Android 폰트 리소스로 등록한다(1.3)
 - 중립 회색은 DS base(라이트 gray, 다크 zinc), 모서리는 DS radius(sm 8 · md 12 · lg 16 · xl 20 · full), 그림자는 DS `shadow-md` 하나(FAB)
 - 아이콘은 DS가 쓰는 lucide 한 벌, 선 두께 2
-- 다크 모드는 OS를 따른다(DS C-20 RN)
+- 다크 모드는 기본으로 OS를 따른다(DS C-20 RN). 설정 → 화면 테마에서 시스템 설정 · 라이트 · 다크를 고르면 `Appearance.setColorScheme`으로 덮는다(DS 소비 규칙 "다크 방식"이 여는 길). 값은 settings 표 `theme`에 두고 마이그레이션 뒤 화면을 띄우기 전에 건다(`src/state/theme.ts`). 그 전 첫 프레임은 OS 설정을 따른다(2026-11-29)
 
 RISK(일부러 벗어나는 것):
 

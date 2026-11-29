@@ -7,6 +7,8 @@ import { settings } from './schema';
 export type Settings = {
   /** 회고에 쓸 모델(src/retro/models.ts MODELS의 id). 없으면 기본 모델이다 */
   model: string;
+  /** 화면 테마. 없으면 system(기기 설정을 따른다)이다 */
+  theme: 'system' | 'light' | 'dark';
 };
 
 export async function getSetting<K extends keyof Settings>(db: Db, key: K) {

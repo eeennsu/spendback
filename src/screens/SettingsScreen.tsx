@@ -1,10 +1,10 @@
-import { Card, Stack, Text } from '@eeennsu/native';
+import { Card, Chip, Stack, Text } from '@eeennsu/native';
 import { useNavigation } from '@react-navigation/native';
 import { Alert } from 'react-native';
 
 import { suggestionAccuracy } from '../cards/inbox';
 import { allBudgets } from '../db/budgets';
-import { getSetting } from '../db/settings';
+import { getSetting, setSetting, type Settings } from '../db/settings';
 import { insertSample } from '../dev/sample';
 import { budgetForMonth } from '../domain/budget';
 import { formatWon } from '../domain/format';
@@ -13,6 +13,7 @@ import { useListenerEnabled } from '../state/cards';
 import { mutate, useQuery, useToday } from '../state/data';
 import { useLists } from '../state/lists';
 import { modelFor } from '../state/retro';
+import { applyTheme } from '../state/theme';
 import { Row, ScreenScroll } from '../ui/layout';
 import { Prose } from '../ui/prose';
 
@@ -28,6 +29,7 @@ export function SettingsScreen() {
   const data = useQuery('settings', async db => ({
     budgets: await allBudgets(db),
     modelId: await getSetting(db, 'model'),
+    theme: await getSetting(db, 'theme'),
     accuracy: await suggestionAccuracy(db),
   }));
   if (!lists || !data) return null;
@@ -35,6 +37,7 @@ export function SettingsScreen() {
   const budget = budgetForMonth(data.budgets, today.slice(0, 7));
   const model = modelFor(data.modelId);
   const items = lists.fixedCosts.filter(f => !f.hidden).length;
+  const theme = data.theme ?? 'system';
 
   return (
     <ScreenScroll>
@@ -72,6 +75,21 @@ export function SettingsScreen() {
           onPress={() => navigation.navigate('Models')}
         />
       </Group>
+      <Group title='화면 테마'>
+        <Stack direction='row' wrap className='gap-3 py-2'>
+          {THEMES.map(({ value, label }) => (
+            <Chip
+              key={value}
+              label={label}
+              selected={theme === value}
+              onPress={() => {
+                applyTheme(value);
+                void mutate(db => setSetting(db, 'theme', value));
+              }}
+            />
+          ))}
+        </Stack>
+      </Group>
       <Group title='데이터'>
         <Link
           label='백업'
@@ -96,6 +114,12 @@ export function SettingsScreen() {
     </ScreenScroll>
   );
 }
+
+const THEMES: { value: Settings['theme']; label: string }[] = [
+  { value: 'system', label: '시스템 설정' },
+  { value: 'light', label: '라이트' },
+  { value: 'dark', label: '다크' },
+];
 
 function Group({
   title,

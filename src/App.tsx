@@ -5,9 +5,11 @@ import { StatusBar, useColorScheme } from 'react-native';
 import { View } from 'react-native-css/components';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { runMigrations } from './db';
+import { db, runMigrations } from './db';
+import { getSetting } from './db/settings';
 import { Navigation } from './navigation';
 import { useCardSync } from './state/cards';
+import { applyTheme } from './state/theme';
 
 /**
  * 앱 루트. 마이그레이션을 마치면 화면을 띄운다(로컬 DB라 금방 끝난다). 헤더·탭 바·시트의 색은 DS 클래스가 그리고,
@@ -22,10 +24,16 @@ export default function App() {
   useCardSync(ready);
 
   useEffect(() => {
-    runMigrations().then(
-      () => setReady(true),
-      e => setError(String(e)),
-    );
+    // 저장한 테마를 화면을 띄우기 전에 건다. 그 전 순간(첫 프레임, 마이그레이션)은 기기 설정을 따른다
+    runMigrations()
+      .then(() => getSetting(db, 'theme'))
+      .then(
+        theme => {
+          applyTheme(theme);
+          setReady(true);
+        },
+        e => setError(String(e)),
+      );
   }, []);
 
   return (

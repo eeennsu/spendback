@@ -1,10 +1,36 @@
 /*
  * 디자인 시스템 연결은 이 import 한 줄이다(DS 스펙 C-3).
- * DS 0.4.0 base 가 이 앱의 색·글자·모서리를 그대로 갖는다(DS 스펙 R26, docs/DESIGN.md 2장). 앱 색을 따로
- * 재선언하지 않는다. 바꿀 때는 메인 색 네 개(--bg-brand · --bg-brand-hover · --fg-on-brand · --fg-brand)를
- * :root 와 @media (prefers-color-scheme: dark) { :root } 두 블록에 짝으로 쓴다(C-5b, DS 알려진 동작 15).
+ * DS base 가 이 앱의 글자·모서리를 그대로 갖는다(DS 스펙 R26, docs/DESIGN.md 2장). 색은 아래 시안 A 블록이
+ * 메인 색 다섯과 canvas · surface 를 재선언한다. 바꿀 때는 :root 와 @media (prefers-color-scheme: dark) { :root }
+ * 두 블록에 짝으로 쓴다(C-5b, DS 알려진 동작 15).
  */
 @import '@eeennsu/native/themes/base.css';
+
+/*
+ * 시안 A(홈 디자인 실험 갈래 1): 청록 브랜드, 청록 기운 회색 canvas 위 흰 카드. 모서리는 DS 기본이다.
+ * 대비: 흰 글자/brand 5.69, fg-brand/surface 라이트 6.17 · 다크 7.74
+ */
+:root {
+  --bg-brand: #107460;
+  --bg-brand-hover: #0c5e4e;
+  --fg-on-brand: #ffffff;
+  --fg-brand: #0f6e5b;
+  --bg-brand-subtle: #e3f2ee;
+  --bg-canvas: #f1f4f3;
+  --bg-surface: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-brand: #107460;
+    --bg-brand-hover: #0c5e4e;
+    --fg-on-brand: #ffffff;
+    --fg-brand: #4cc3a5;
+    --bg-brand-subtle: #12332c;
+    --bg-canvas: #0e1110;
+    --bg-surface: #1a1e1d;
+  }
+}
 
 /*
  * 차트 색(docs/DESIGN.md 2장, 4.4). DS에 차트 색이 없어 앱이 새 토큰으로 더한다. DS 색을 재선언하는 것이 아니다.

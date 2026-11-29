@@ -64,7 +64,8 @@ const withModel = () =>
     .mocked(Files.fileSize)
     .mockImplementation(path => (path.endsWith(QWEN.fileName) ? QWEN.sizeBytes : -1));
 
-const FG_BRAND = '#1b64da';
+// global.css의 시안 A fg-brand(라이트)
+const FG_BRAND = '#0f6e5b';
 
 const expense = (overrides: Partial<TransactionInput>): TransactionInput => ({
   type: 'expense',

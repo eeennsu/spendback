@@ -7,9 +7,9 @@ import { Meter } from '../src/ui/Meter';
 
 /**
  * DS base 색과 앱 컴포넌트(docs/DESIGN.md 2·5장). 화면은 screens.test.tsx가 본다.
- * 기대값은 DS 0.4.0 base 값이다. 앱은 색을 재선언하지 않는다(docs/DESIGN.md 2장).
+ * 기대값은 DS 0.4.0 base 값이다. 단 brand는 global.css의 시안 A 재선언 값이다.
  */
-const BRAND = '#206fea';
+const BRAND = '#107460';
 const DANGER = '#e7000b';
 const SURFACE_MUTED = '#e5e7eb';
 
@@ -26,12 +26,12 @@ function rootStyle() {
 }
 
 describe('DS base 색', () => {
-  test('brand는 라이트에서 파랑이다', async () => {
+  test('brand는 라이트에서 시안 A 청록이다', async () => {
     await mount(<Box className='bg-brand'>{null}</Box>);
     expect(rootStyle()).toMatchObject({ backgroundColor: BRAND });
   });
 
-  test('brand는 다크에서도 같은 파랑이다', async () => {
+  test('brand는 다크에서도 같은 청록이다', async () => {
     await mount(<Box className='bg-brand'>{null}</Box>, 'dark');
     expect(rootStyle()).toMatchObject({ backgroundColor: BRAND });
   });

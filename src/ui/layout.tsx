@@ -122,7 +122,8 @@ export function Row({
  * 돈 한 줄(내역, 홈 최근 지출, DESIGN.md 4.4). 윗줄은 제목과 금액이 같은 줄이고 아랫줄은 보조 정보(sm muted)와 배지 하나다.
  * 금액을 두 줄의 세로 가운데에 두면 제목과 다른 높이라 눈이 지그재그로 움직였다. 카테고리 이모지는 왼쪽 32 칸에 따로
  * 세운다. glyphs면 이모지가 없는 줄도 칸을 비워 글자 왼쪽 끝을 맞춘다. 수입은 brand 글자다.
- * dense(내역)는 위아래 여백 8, 이모지 lg(18)에 24 칸이다. 홈 카드 안은 기본(여백 12, 이모지 xl에 32 칸)이다
+ * dense(내역)는 위아래 여백 8, 이모지 lg(18)에 24 칸이다. 홈 카드 안은 기본(여백 12, 이모지 xl에 32 칸)이다.
+ * strong은 금액을 semibold로 올린다. 머리 원 없이 글자만 있는 홈 최근 지출에서 금액이 줄의 앵커다
  */
 export function MoneyRow({
   label,
@@ -136,11 +137,13 @@ export function MoneyRow({
   meta,
   badge,
   dense = false,
+  strong = false,
   checked,
 }: {
   label: string;
   onPress: () => void;
   checked?: boolean;
+  strong?: boolean;
   inset?: 'card' | 'screen';
   glyphs: boolean;
   emoji: string | undefined;
@@ -163,7 +166,11 @@ export function MoneyRow({
           <RNText numberOfLines={1} className='flex-1 font-sans text-md text-fg'>
             {title}
           </RNText>
-          <Text className={income ? 'text-fg-brand tabular-nums' : 'tabular-nums'}>{amount}</Text>
+          <Text
+            className={cn('tabular-nums', income && 'text-fg-brand', strong && 'font-semibold')}
+          >
+            {amount}
+          </Text>
         </Stack>
         {(meta !== '' || badge !== undefined) && (
           <Stack direction='row' align='center' className='gap-2'>

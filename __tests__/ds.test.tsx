@@ -7,11 +7,11 @@ import { registerGlobalCss, setColorScheme } from '../jest/css';
 /**
  * 디자인 시스템(@eeennsu/native) 연동 확인. className이 jest에서도 스타일로 풀려야 한다.
  * DS 컴포넌트가 react-native-css/components에서 import하기 때문이다(DS 구현 노트 F-11).
- * 기대값은 DS 0.4.0 base 값을 sRGB로 바꾼 것이다(DS 스펙 R26). 앱은 색을 재선언하지 않는다.
+ * 기대값은 DS 0.4.0 base 값을 sRGB로 바꾼 것이다(DS 스펙 R26). 단 brand와 surface는 global.css의 시안 A 재선언 값이다.
  */
-const BRAND = '#206fea';
+const BRAND = '#107460';
 const FG_LIGHT = '#101828';
-const SURFACE_DARK = '#18181b';
+const SURFACE_DARK = '#1a1e1d';
 const SURFACE_MUTED_LIGHT = '#e5e7eb';
 const ON_BRAND = '#fff';
 

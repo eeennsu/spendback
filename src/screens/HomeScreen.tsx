@@ -1,4 +1,5 @@
-import { Button, Card, Stack, Text } from '@eeennsu/native';
+import { Button, Card, Icon, Stack, Text } from '@eeennsu/native';
+import type { IconName, Tone } from '@eeennsu/tokens';
 import { useNavigation, useScrollToTop } from '@react-navigation/native';
 import { type ComponentRef, useLayoutEffect, useRef } from 'react';
 import { Pressable, ScrollView, View } from 'react-native-css/components';
@@ -60,37 +61,39 @@ export function HomeScreen() {
   return (
     <View className='flex-1 bg-canvas'>
       <ScrollView ref={scroll} className='flex-1' contentContainerClassName='gap-3 px-4 pb-24 pt-1'>
-        {status ? (
-          <BudgetHero status={status} onPress={() => navigation.navigate('Budget')} />
-        ) : (
-          <Card className='gap-3'>
-            <Text size='sm' tone='muted'>
-              예산
-            </Text>
-            <Text size='lg'>아직 예산이 없어요</Text>
-            <Prose size='sm' tone='muted'>
-              예산을 정하면 남은 금액과 쓰는 속도를 여기에 보여 줘요
-            </Prose>
-            <Button
-              label='예산 정하기'
-              variant='secondary'
-              className='self-start'
-              onPress={() => navigation.navigate('Budget')}
+        {/* 숫자 두 개(남은 예산, 이번 달 지출)를 카드 하나에 둔다. 누름 영역은 위아래 칸 둘이다 */}
+        <Card className='overflow-hidden p-0'>
+          {status ? (
+            <BudgetHero status={status} onPress={() => navigation.navigate('Budget')} />
+          ) : (
+            <View className='gap-3 p-6'>
+              <Text size='sm' tone='muted'>
+                예산
+              </Text>
+              <Text size='lg'>아직 예산이 없어요</Text>
+              <Prose size='sm' tone='muted'>
+                예산을 정하면 남은 금액과 쓰는 속도를 여기에 보여 줘요
+              </Prose>
+              <Button
+                label='예산 정하기'
+                variant='secondary'
+                className='self-start'
+                onPress={() => navigation.navigate('Budget')}
+              />
+            </View>
+          )}
+          {data.monthTransactions.length > 0 && (
+            <MonthTotal
+              rows={data.monthTransactions}
+              today={today}
+              onPress={() => {
+                // 내역이 다른 달이나 조건을 보고 있으면 이 카드의 합계와 다르다
+                useHistoryFilter.getState().reset();
+                navigation.navigate('Tabs', { screen: 'History' });
+              }}
             />
-          </Card>
-        )}
-
-        {data.monthTransactions.length > 0 && (
-          <MonthTotal
-            rows={data.monthTransactions}
-            today={today}
-            onPress={() => {
-              // 내역이 다른 달이나 조건을 보고 있으면 이 카드의 합계와 다르다
-              useHistoryFilter.getState().reset();
-              navigation.navigate('Tabs', { screen: 'History' });
-            }}
-          />
-        )}
+          )}
+        </Card>
 
         {checklist.total > 0 && (
           <Section title='고정비' aside={`${checklist.total}개 중 ${checklist.recorded}개 기록`}>
@@ -105,7 +108,8 @@ export function HomeScreen() {
                 <Prose size='sm' tone='muted'>
                   결제일이 오늘이거나 지났는데 아직 기록하지 않았어요
                 </Prose>
-                <View>
+                {/* 마지막 줄의 아래 여백(12)만큼 당겨 카드 위아래 여백을 같게 한다 */}
+                <View className='-mb-3'>
                   {checklist.overdue.map(item => {
                     const day = `${Number(paymentDate(item.dayOfMonth, month).slice(8))}일 결제`;
                     // 할부는 금액이 정해져 있어 "예상" 대신 회차를 쓴다(PRD 4.4)
@@ -120,6 +124,7 @@ export function HomeScreen() {
                         label={`${item.name} 기록, ${detail}`}
                         onPress={() => navigation.navigate('Entry', { fixedCostId: item.id })}
                       >
+                        <Bubble name='calendar' tone='warning' className='bg-warning-subtle' />
                         <Stack className='flex-1 gap-1'>
                           <Text>{item.name}</Text>
                           <Text size='sm' tone='muted' className='tabular-nums'>
@@ -148,45 +153,30 @@ export function HomeScreen() {
               label={`이유·만족도 고르기, 이유나 만족도가 빈 지출 ${data.untagged}건`}
               onPress={() => navigation.navigate('Tagging')}
             >
+              <Bubble name='pencil' tone='brand' className='bg-brand-subtle' />
               <Stack className='flex-1 gap-1'>
                 <Text>이유·만족도 고르기</Text>
-                <Prose size='sm' tone='muted' className='tabular-nums'>
-                  {`이유나 만족도가 빈 지출 ${data.untagged}건 · 회고에 쓰여요`}
+                <Prose size='sm' tone='muted'>
+                  이유나 만족도가 빈 지출
                 </Prose>
               </Stack>
+              {/* 건수가 이 줄의 앵커다. 몇 건이 밀렸는지가 누를지 정하는 값이다 */}
+              <Text size='lg' className='tabular-nums'>{`${data.untagged}건`}</Text>
             </Row>
           </Card>
         )}
 
         {status && status.categories.length > 0 && (
           <Section title='카테고리 예산'>
-            <View>
-              {status.categories.map(item => {
-                const name = categoryName(item.categoryId);
-                const over = item.spent > item.budget;
-                return (
-                  <Row key={item.categoryId} column>
-                    <Stack direction='row' justify='between' className='gap-3'>
-                      <Text>{name}</Text>
-                      <Text
-                        size='sm'
-                        tone={over ? 'danger' : 'muted'}
-                        className='flex-1 text-right tabular-nums'
-                      >
-                        {over
-                          ? `${formatWon(item.spent - item.budget)} 초과`
-                          : formatWonFraction(item.spent, item.budget)}
-                      </Text>
-                    </Stack>
-                    <Meter
-                      label={`${name} 예산 사용률`}
-                      valueText={`${formatPercent(item.spent, item.budget)} 사용, ${formatWonFraction(item.spent, item.budget)}`}
-                      ratio={item.spent / item.budget}
-                      size='sm'
-                    />
-                  </Row>
-                );
-              })}
+            <View className='-mb-3'>
+              {status.categories.map(item => (
+                <CategoryBudget
+                  key={item.categoryId}
+                  name={categoryName(item.categoryId)}
+                  spent={item.spent}
+                  budget={item.budget}
+                />
+              ))}
             </View>
           </Section>
         )}
@@ -217,6 +207,7 @@ export function HomeScreen() {
                       title={title}
                       amount={formatWon(tx.amount)}
                       meta={meta}
+                      strong
                     />
                   );
                 })}
@@ -246,11 +237,55 @@ export function HomeScreen() {
   );
 }
 
+/**
+ * 행동을 기다리는 줄(고정비, 이유·만족도)의 왼쪽 앵커. 연한 원 안의 DS 아이콘이고 원 36 = 아이콘 20 + 여백 8×2다.
+ * 색은 뜻이 있을 때만 쓴다: 밀린 고정비는 warning, 고르기는 brand
+ */
+function Bubble({ name, tone, className }: { name: IconName; tone: Tone; className: string }) {
+  return (
+    <View className={`rounded-full p-2 ${className}`}>
+      <Icon name={name} tone={tone} />
+    </View>
+  );
+}
+
+/** 이 비율부터 예산에 가깝다고 보고 warning으로 칠한다. 넘으면 danger다 */
+const NEAR_BUDGET = 0.9;
+
+/** 카테고리 예산 한 줄. 사용률(%)이 큰 숫자이고, 이름 밑에 쓴 금액 / 예산 또는 초과액을 둔다 */
+function CategoryBudget({ name, spent, budget }: { name: string; spent: number; budget: number }) {
+  const over = spent > budget;
+  const near = !over && spent >= budget * NEAR_BUDGET;
+  const tone = over ? 'danger' : near ? 'warning' : 'default';
+  return (
+    <Row column>
+      <Stack direction='row' align='end' justify='between' className='gap-3'>
+        <Stack className='flex-1 gap-1'>
+          <Text>{name}</Text>
+          <Text size='sm' tone={over ? 'danger' : 'muted'} className='tabular-nums'>
+            {over ? `${formatWon(spent - budget)} 초과` : formatWonFraction(spent, budget)}
+          </Text>
+        </Stack>
+        <Text size='xl' tone={tone} className='tabular-nums'>
+          {formatPercent(spent, budget)}
+        </Text>
+      </Stack>
+      <Meter
+        label={`${name} 예산 사용률`}
+        valueText={`${formatPercent(spent, budget)} 사용, ${formatWonFraction(spent, budget)}`}
+        ratio={spent / budget}
+        warning={near}
+        size='sm'
+      />
+    </Row>
+  );
+}
+
 type MonthRow = { type: 'expense' | 'income'; amount: number; isFixed: boolean; date: string };
 
 /**
  * 이번 달 지출 합계(DESIGN.md 4.2). 내역 위의 합계와 같은 값이라 고정비를 넣는다. 위 예산의 사용액은 변동비만이라
- * 변동비와 고정비로 나눠 적어 두 숫자가 이어지게 한다. 카드 전체가 이번 달 내역을 여는 버튼이다
+ * 변동비와 고정비로 나눠 적어 두 숫자가 이어지게 한다. 숫자 카드의 아래 칸 전체가 이번 달 내역을 여는 버튼이다
  */
 function MonthTotal({
   rows,
@@ -278,28 +313,34 @@ function MonthTotal({
       accessibilityRole='button'
       accessibilityLabel={`${[`이번 달 지출 ${formatWon(expense)}`, ...detail].join(', ')}. 내역 보기`}
       onPress={onPress}
-      className='rounded-xl active:opacity-80'
+      className='flex-row items-center gap-3 border-t border-border px-6 py-4 active:bg-surface-hover'
     >
-      <Card className='gap-1'>
+      <Stack className='flex-1 gap-1'>
         <Text size='sm' tone='muted'>
           이번 달 지출
         </Text>
         <Text size='xl' className='tabular-nums'>
           {formatWon(expense)}
         </Text>
+        {/* 항목마다 따로 줄을 바꿔 "수입 3,200,000원"이 금액만 다음 줄로 떨어지지 않게 한다 */}
         {detail.length > 0 && (
-          <Text size='sm' tone='muted' className='tabular-nums'>
-            {detail.join(' · ')}
-          </Text>
+          <Stack direction='row' wrap className='gap-x-3'>
+            {detail.map(text => (
+              <Text key={text} size='sm' tone='muted' className='tabular-nums'>
+                {text}
+              </Text>
+            ))}
+          </Stack>
         )}
-      </Card>
+      </Stack>
+      <Icon name='chevron-right' tone='muted' />
     </Pressable>
   );
 }
 
 type Status = NonNullable<ReturnType<typeof monthStatus>>;
 
-/** 남은 예산과 소비 속도. 카드 전체가 예산 화면을 여는 버튼이다(DESIGN.md 4.2) */
+/** 남은 예산과 소비 속도. 숫자 카드의 위 칸 전체가 예산 화면을 여는 버튼이다(DESIGN.md 4.2) */
 function BudgetHero({ status, onPress }: { status: Status; onPress: () => void }) {
   const over = status.remaining < 0;
   const elapsed = formatPercent(status.dayOfMonth, status.monthDays);
@@ -312,34 +353,60 @@ function BudgetHero({ status, onPress }: { status: Status; onPress: () => void }
       accessibilityRole='button'
       accessibilityLabel={`${over ? '예산' : '남은 예산'} ${over ? `${formatWon(-status.remaining)} 초과` : formatWon(status.remaining)}, ${pace}. 예산 고치기`}
       onPress={onPress}
-      className='rounded-xl active:opacity-80'
+      className='gap-3 p-6 active:bg-surface-hover'
     >
-      <Card className='gap-3'>
+      {/* 아래 이번 달 지출 칸과 같이 꺾쇠로 다른 화면(예산)이 열린다는 것을 보인다 */}
+      <Stack direction='row' align='center' justify='between' className='gap-3'>
         <Text size='sm' tone='muted'>
           {over ? '예산' : '남은 예산'}
         </Text>
-        <Text size='2xl' tone={over ? 'danger' : 'default'} className='tabular-nums'>
-          {over ? `${formatWon(-status.remaining)} 초과` : formatWon(status.remaining)}
-        </Text>
-        <Prose className='tabular-nums'>{pace}</Prose>
+        <Icon name='chevron-right' tone='muted' />
+      </Stack>
+      <Text size='3xl' tone={over ? 'danger' : 'default'} className='tabular-nums'>
+        {over ? `${formatWon(-status.remaining)} 초과` : formatWon(status.remaining)}
+      </Text>
+      {/* 금액의 뜻을 말해 주는 핵심 한 줄이다. 날짜보다 빨리 쓰고 있으면 warning, 넘었으면 danger로 쓴다 */}
+      <Prose
+        tone={over ? 'danger' : status.fast ? 'warning' : 'default'}
+        className='font-semibold tabular-nums'
+      >
+        {pace}
+      </Prose>
+      <Stack className='gap-1'>
+        <MarkerLabel
+          at={status.dayOfMonth / status.monthDays}
+        >{`오늘 · ${elapsed} 지남`}</MarkerLabel>
         <Meter
           label='이번 달 예산 사용률'
           valueText={`${used}, 예산 ${formatWon(status.total)}, 이번 달 ${elapsed} 지남`}
           ratio={status.spent / status.total}
           marker={status.dayOfMonth / status.monthDays}
         />
-        <Stack direction='row' justify='between' wrap className='gap-x-3 gap-y-1'>
-          <Text size='sm' tone='muted' className='tabular-nums'>
-            {used}
-          </Text>
-          <Text size='sm' tone='muted' className='tabular-nums'>
-            {`예산 ${formatWon(status.total)}`}
-          </Text>
-        </Stack>
-        <Prose size='sm' tone='muted' className='tabular-nums'>
-          {`세로선은 오늘이에요 · 이번 달 ${elapsed} 지남`}
-        </Prose>
-      </Card>
+      </Stack>
+      <Stack direction='row' justify='between' wrap className='gap-x-3 gap-y-1'>
+        <Text size='sm' tone='muted' className='tabular-nums'>
+          {used}
+        </Text>
+        <Text size='sm' tone='muted' className='tabular-nums'>
+          {`예산 ${formatWon(status.total)}`}
+        </Text>
+      </Stack>
     </Pressable>
+  );
+}
+
+/**
+ * 게이지 기준선(오늘) 바로 위의 라벨. 세로선의 뜻을 설명 줄 대신 선 옆에서 말한다.
+ * 선이 왼쪽 절반이면 선에서 오른쪽으로, 오른쪽 절반이면 선에서 왼쪽으로 써서 카드 밖으로 넘치지 않게 한다
+ */
+function MarkerLabel({ at, children }: { at: number; children: string }) {
+  const place =
+    at < 0.5 ? ({ marginLeft: `${at * 100}%` } as const) : ({ width: `${at * 100}%` } as const);
+  return (
+    <View className={at < 0.5 ? 'items-start' : 'items-end'} style={place}>
+      <Text size='sm' tone='muted' className='tabular-nums'>
+        {children}
+      </Text>
+    </View>
   );
 }

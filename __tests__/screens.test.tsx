@@ -52,10 +52,12 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ name: 'Categories' }),
 }));
 
-const BRAND = '#206fea';
-const BRAND_HOVER = '#1b64da';
+// global.css의 시안 A 브랜드 색(라이트)
+const BRAND = '#107460';
+const BRAND_HOVER = '#0c5e4e';
 /** 글자 빨강은 채움 빨강과 다른 변수다 — 회색 canvas 위에서도 4.5:1(DS 스펙 R26 fg.danger) */
 const FG_DANGER = '#c10007';
+const FG_WARNING = '#973c00';
 
 const expense = (overrides: Partial<TransactionInput>): TransactionInput => ({
   type: 'expense',
@@ -147,6 +149,8 @@ describe('홈', () => {
     expect(screen.getByText('1,072,500원')).toBeOnTheScreen();
     expect(screen.getByText('남은 7일 · 하루 153,214원까지 쓸 수 있어요')).toBeOnTheScreen();
     expect(screen.getByRole('progressbar', { name: '이번 달 예산 사용률' })).toBeOnTheScreen();
+    // 게이지 기준선의 뜻은 설명 줄 대신 선 옆 라벨이 말한다(24 ÷ 30)
+    expect(screen.getByText('오늘 · 80% 지남')).toBeOnTheScreen();
     // 결제일(21일)이 지났는데 기록하지 않은 항목. 같은 이름의 버튼이 여럿이면 구분하지 못한다
     expect(screen.getByRole('button', { name: /^휴대폰 요금 기록/ })).toBeOnTheScreen();
     expect(screen.getByText('18,000원 초과')).toHaveStyle({ color: FG_DANGER });
@@ -183,6 +187,22 @@ describe('홈', () => {
       backgroundColor: BRAND_HOVER,
       opacity: 1,
     });
+  });
+
+  test('카테고리 예산은 사용률을 큰 숫자로 쓰고, 90%부터 warning, 넘으면 danger다', async () => {
+    await setBudget(db, '2026-09', 1200000, [
+      { categoryId: 1, amount: 100000 },
+      { categoryId: 3, amount: 100000 },
+      { categoryId: 4, amount: 100000 },
+    ]);
+    await addTransaction(db, expense({ amount: 89000, categoryId: 1 }));
+    await addTransaction(db, expense({ amount: 90000, categoryId: 3 }));
+    await addTransaction(db, expense({ amount: 118000, categoryId: 4 }));
+    await mount(<HomeScreen />);
+
+    expect(await screen.findByText('89%')).not.toHaveStyle({ color: FG_WARNING });
+    expect(screen.getByText('90%')).toHaveStyle({ color: FG_WARNING });
+    expect(screen.getByText('118%')).toHaveStyle({ color: FG_DANGER });
   });
 
   test('총예산을 넘으면 금액을 초과액으로 바꾸고 danger로 쓴다', async () => {

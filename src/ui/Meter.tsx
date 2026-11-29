@@ -10,6 +10,8 @@ type MeterProps = {
   ratio: number;
   /** 오늘까지 지난 기간의 비율. 주면 기준선을 긋는다(홈 예산 게이지) */
   marker?: number;
+  /** 예산에 가까우면 막대를 warning 색으로 바꾼다. 넘으면(ratio > 1) 이 값과 상관없이 danger다 */
+  warning?: boolean;
   size?: 'sm' | 'md';
 };
 
@@ -17,7 +19,14 @@ type MeterProps = {
  * 예산 사용률 막대. 디자인 시스템에 없다. DS 계약은 number prop을 받지 않아(DS 스펙 AC-15)
  * DS로 옮기려면 그 규칙부터 정해야 한다(docs/DESIGN.md 5장). 그래서 앱 컴포넌트로 둔다.
  */
-export function Meter({ label, valueText, ratio, marker, size = 'md' }: MeterProps) {
+export function Meter({
+  label,
+  valueText,
+  ratio,
+  marker,
+  warning = false,
+  size = 'md',
+}: MeterProps) {
   const over = ratio > 1;
   const fill = { width: `${Math.min(Math.max(ratio, 0), 1) * 100}%` } as const;
   const tick = marker === undefined ? undefined : ({ left: `${marker * 100}%` } as const);
@@ -34,7 +43,14 @@ export function Meter({ label, valueText, ratio, marker, size = 'md' }: MeterPro
         size === 'md' ? 'h-3' : 'h-2',
       )}
     >
-      <View className={cn('h-full rounded-full', over ? 'bg-danger' : 'bg-brand')} style={fill} />
+      {/* DS에 warning 채움 색이 없어 글자색(fg-warning)을 채움으로 쓴다. 표면 위 4.5:1인 색이라 트랙과도 떨어진다 */}
+      <View
+        className={cn(
+          'h-full rounded-full',
+          over ? 'bg-danger' : warning ? 'bg-fg-warning' : 'bg-brand',
+        )}
+        style={fill}
+      />
       {/* 기준선이 막대 위에 올 때도 3:1 넘게 떨어져 보이도록 배경색 테두리를 두른다(docs/DESIGN.md 2장) */}
       {tick && (
         <View

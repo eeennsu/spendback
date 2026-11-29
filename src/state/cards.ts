@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { expirePending, syncInbox, suggestPending } from '../cards/inbox';
 import { watchedApps } from '../cards/parse';
 import type { Category } from '../cards/prompt';
-import Cards from '../native/NativeSpendbackCards';
+import Cards from '../native/NativeSpendBackCards';
 import { hasModel, modelPath } from '../native/files';
 import { llamaBusy, llamaNarrator, llamaReleased } from '../retro/llama';
 import type { Model } from '../retro/models';

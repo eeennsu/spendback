@@ -25,7 +25,7 @@ apply plugin: "com.facebook.react.rootproject"
 subprojects {
     if (name == "llama.rn") {
         plugins.withId("com.android.library") {
-            android.externalNativeBuild.cmake.buildStagingDirectory = new File(System.getProperty("java.io.tmpdir"), "spendback-llamarn-cxx")
+            android.externalNativeBuild.cmake.buildStagingDirectory = new File(System.getProperty("java.io.tmpdir"), "spend-back-llamarn-cxx")
         }
     }
 }

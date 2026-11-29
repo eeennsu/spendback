@@ -1,5 +1,5 @@
 {
-  "name": "spendback",
+  "name": "spend-back",
   "version": "0.0.1",
   "private": true,
   "description": "온디바이스 LLM이 소비 회고를 써 주는 Android 가계부",
@@ -115,7 +115,7 @@
     ]
   },
   "codegenConfig": {
-    "name": "SpendbackSpec",
+    "name": "SpendBackSpec",
     "type": "modules",
     "jsSrcsDir": "src/native",
     "android": {

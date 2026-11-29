@@ -46,7 +46,7 @@ export function BackupScreen() {
   const share = () =>
     run(async () => {
       const backup = await read(db => exportBackup(db));
-      const path = `${Files.getCacheDir()}/backup/spendback-${today}.json`;
+      const path = `${Files.getCacheDir()}/backup/spend-back-${today}.json`;
       await Files.writeTextFile(path, JSON.stringify(backup));
       await Files.shareFile(path, 'application/json', '백업 파일 보내기');
       const { transactions } = backupSummary(backup);

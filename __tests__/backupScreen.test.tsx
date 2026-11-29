@@ -6,7 +6,7 @@ import { testDb } from '../jest/db';
 import { db } from '../src/db';
 import { type Backup, exportBackup, importBackup, parseBackup } from '../src/db/backup';
 import { addTransaction } from '../src/db/transactions';
-import Files from '../src/native/NativeSpendbackFiles';
+import Files from '../src/native/NativeSpendBackFiles';
 import { BackupScreen } from '../src/screens/BackupScreen';
 import { stopCardSuggestions } from '../src/state/cards';
 

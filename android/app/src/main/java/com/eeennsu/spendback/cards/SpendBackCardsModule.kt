@@ -7,7 +7,7 @@ import android.os.Build
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import androidx.core.app.NotificationManagerCompat
-import com.eeennsu.spendback.specs.NativeSpendbackCardsSpec
+import com.eeennsu.spendback.specs.NativeSpendBackCardsSpec
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -15,10 +15,10 @@ import com.facebook.react.bridge.ReadableArray
 import java.lang.ref.WeakReference
 
 /**
- * 카드 알림 받기(PRD 4.9). JS 스펙은 src/native/NativeSpendbackCards.ts다. 알림 접근 권한과 대기열 파일을 JS에 잇는다.
+ * 카드 알림 받기(PRD 4.9). JS 스펙은 src/native/NativeSpendBackCards.ts다. 알림 접근 권한과 대기열 파일을 JS에 잇는다.
  */
-class SpendbackCardsModule(reactContext: ReactApplicationContext) :
-    NativeSpendbackCardsSpec(reactContext) {
+class SpendBackCardsModule(reactContext: ReactApplicationContext) :
+    NativeSpendBackCardsSpec(reactContext) {
 
   init {
     instance = WeakReference(this)
@@ -93,10 +93,10 @@ class SpendbackCardsModule(reactContext: ReactApplicationContext) :
   }
 
   companion object {
-    const val NAME = NativeSpendbackCardsSpec.NAME
+    const val NAME = NativeSpendBackCardsSpec.NAME
 
     /** 서비스가 새 알림을 적었을 때 앱이 떠 있으면 JS에 알린다 */
-    @Volatile private var instance: WeakReference<SpendbackCardsModule>? = null
+    @Volatile private var instance: WeakReference<SpendBackCardsModule>? = null
 
     fun notifyQueued(app: String) {
       instance?.get()?.emitQueued(app)

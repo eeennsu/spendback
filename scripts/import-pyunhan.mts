@@ -1,6 +1,6 @@
 /**
- * 편한가계부 엑셀 내보내기를 spendback 백업 파일로 바꾼다(PRD 4.8). 결과 파일을 폰으로 옮겨 백업 화면의 가져오기로
- * 넣는다. 가져오기는 전체 교체라 spendback에 적은 기록이 없을 때 쓴다. Windows와 macOS 모두 돈다.
+ * 편한가계부 엑셀 내보내기를 Spend Back 백업 파일로 바꾼다(PRD 4.8). 결과 파일을 폰으로 옮겨 백업 화면의 가져오기로
+ * 넣는다. 가져오기는 전체 교체라 Spend Back에 적은 기록이 없을 때 쓴다. Windows와 macOS 모두 돈다.
  *
  *   pnpm import:pyunhan <엑셀> <규칙.json> <출력.json>
  *

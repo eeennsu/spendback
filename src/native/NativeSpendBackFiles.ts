@@ -45,4 +45,4 @@ export interface Spec extends TurboModule {
   readonly onDownloadProgress: CodegenTypes.EventEmitter<DownloadProgress>;
 }
 
-export default TurboModuleRegistry.getEnforcing<Spec>('SpendbackFiles');
+export default TurboModuleRegistry.getEnforcing<Spec>('SpendBackFiles');

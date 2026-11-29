@@ -36,4 +36,4 @@ export interface Spec extends TurboModule {
   readonly onQueued: CodegenTypes.EventEmitter<QueuedSignal>;
 }
 
-export default TurboModuleRegistry.getEnforcing<Spec>('SpendbackCards');
+export default TurboModuleRegistry.getEnforcing<Spec>('SpendBackCards');

@@ -1,4 +1,4 @@
-import Files from '../src/native/NativeSpendbackFiles';
+import Files from '../src/native/NativeSpendBackFiles';
 import { APP_MODELS, type Model } from '../src/retro/models';
 import { modelFor } from '../src/state/retro';
 

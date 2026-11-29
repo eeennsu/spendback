@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, type AlertButton } from 'react-native';
 
 import { registerGlobalCss } from '../jest/css';
-import Files from '../src/native/NativeSpendbackFiles';
+import Files from '../src/native/NativeSpendBackFiles';
 import { APP_MODELS } from '../src/retro/models';
 import { ModelsScreen } from '../src/screens/ModelsScreen';
 

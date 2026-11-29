@@ -1,5 +1,5 @@
 import type { Model } from '../retro/models';
-import Files from './NativeSpendbackFiles';
+import Files from './NativeSpendBackFiles';
 
 /** 모델 파일 경로. 앱 내부 저장소의 models 폴더다(PRD 13장) */
 export const modelPath = (model: Pick<Model, 'fileName'>) =>

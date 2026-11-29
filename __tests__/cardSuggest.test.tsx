@@ -10,7 +10,7 @@ import { DEV_APP } from '../src/cards/parse';
 import { db } from '../src/db';
 import { allCategories } from '../src/db/lists';
 import { cardInbox } from '../src/db/schema';
-import Files from '../src/native/NativeSpendbackFiles';
+import Files from '../src/native/NativeSpendBackFiles';
 import { llamaBusy, llamaNarrator } from '../src/retro/llama';
 import { APP_MODELS } from '../src/retro/models';
 import { CardInboxSection } from '../src/screens/CardInboxSection';

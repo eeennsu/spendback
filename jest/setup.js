@@ -24,8 +24,8 @@ jest.mock('@op-engineering/op-sqlite', () => ({
 // llama.rn도 불러올 때 네이티브 모듈을 찾는다. 모델을 올리는 테스트는 저마다 모킹한다(__tests__/llama.test.ts)
 jest.mock('llama.rn', () => ({ initLlama: jest.fn() }));
 
-// 앱 전용 Turbo Native Module(src/native/NativeSpendbackFiles.ts). 테스트가 저마다 동작을 바꾼다
-jest.mock('../src/native/NativeSpendbackFiles', () => ({
+// 앱 전용 Turbo Native Module(src/native/NativeSpendBackFiles.ts). 테스트가 저마다 동작을 바꾼다
+jest.mock('../src/native/NativeSpendBackFiles', () => ({
   __esModule: true,
   default: {
     getFilesDir: () => '/files',
@@ -44,8 +44,8 @@ jest.mock('../src/native/NativeSpendbackFiles', () => ({
   },
 }));
 
-// 카드 알림 받기(src/native/NativeSpendbackCards.ts). 대기열은 비어 있고 알림 접근은 꺼져 있다
-jest.mock('../src/native/NativeSpendbackCards', () => ({
+// 카드 알림 받기(src/native/NativeSpendBackCards.ts). 대기열은 비어 있고 알림 접근은 꺼져 있다
+jest.mock('../src/native/NativeSpendBackCards', () => ({
   __esModule: true,
   default: {
     isListenerEnabled: jest.fn(() => false),

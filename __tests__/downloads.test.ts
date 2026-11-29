@@ -1,4 +1,4 @@
-import Files from '../src/native/NativeSpendbackFiles';
+import Files from '../src/native/NativeSpendBackFiles';
 import { APP_MODELS } from '../src/retro/models';
 import { useDataStore } from '../src/state/data';
 import { useDownloads } from '../src/state/downloads';

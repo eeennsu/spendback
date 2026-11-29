@@ -32,6 +32,6 @@ class CardNotificationService : NotificationListenerService() {
             .orEmpty()
     if (title.isEmpty() && text.isEmpty()) return
     CardInbox.append(this, sbn.packageName, title, text, sbn.postTime)
-    SpendbackCardsModule.notifyQueued(sbn.packageName)
+    SpendBackCardsModule.notifyQueued(sbn.packageName)
   }
 }

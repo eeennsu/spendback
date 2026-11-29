@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.StatFs
 import androidx.core.content.FileProvider
-import com.eeennsu.spendback.specs.NativeSpendbackFilesSpec
+import com.eeennsu.spendback.specs.NativeSpendBackFilesSpec
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -22,11 +22,11 @@ import okhttp3.Call
 import okhttp3.Request
 
 /**
- * 모델 파일 내려받기(PRD 4.7)와 백업 파일 주고받기(PRD 4.8). JS 스펙은 src/native/NativeSpendbackFiles.ts다.
+ * 모델 파일 내려받기(PRD 4.7)와 백업 파일 주고받기(PRD 4.8). JS 스펙은 src/native/NativeSpendBackFiles.ts다.
  * 경로는 모두 앱 내부 저장소(filesDir, cacheDir) 안이다.
  */
-class SpendbackFilesModule(reactContext: ReactApplicationContext) :
-    NativeSpendbackFilesSpec(reactContext), ActivityEventListener {
+class SpendBackFilesModule(reactContext: ReactApplicationContext) :
+    NativeSpendBackFilesSpec(reactContext), ActivityEventListener {
 
   private val executor = Executors.newCachedThreadPool()
   private val calls = ConcurrentHashMap<String, Call>()
@@ -322,7 +322,7 @@ class SpendbackFilesModule(reactContext: ReactApplicationContext) :
   }
 
   companion object {
-    const val NAME = NativeSpendbackFilesSpec.NAME
+    const val NAME = NativeSpendBackFilesSpec.NAME
     private const val PICK_REQUEST = 4251
     /** 받은 뒤에도 남겨 둘 여유 공간 */
     private const val SPACE_MARGIN = 64L * 1024 * 1024

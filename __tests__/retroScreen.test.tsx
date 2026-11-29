@@ -8,7 +8,7 @@ import * as retrospectivesModule from '../src/db/retrospectives';
 import { saveRetrospective } from '../src/db/retrospectives';
 import { categories, fixedCosts, retrospectives, transactions } from '../src/db/schema';
 import { type TransactionInput, addTransaction } from '../src/db/transactions';
-import Files from '../src/native/NativeSpendbackFiles';
+import Files from '../src/native/NativeSpendBackFiles';
 import { keyFacts } from '../src/retro/keys';
 import { forgetSystemSessions, llamaNarrator } from '../src/retro/llama';
 import { APP_MODELS } from '../src/retro/models';

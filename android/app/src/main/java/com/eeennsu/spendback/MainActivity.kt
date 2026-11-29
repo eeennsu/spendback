@@ -12,7 +12,7 @@ class MainActivity : ReactActivity() {
    * Returns the name of the main component registered from JavaScript. This is used to schedule
    * rendering of the component.
    */
-  override fun getMainComponentName(): String = "spendback"
+  override fun getMainComponentName(): String = "SpendBack"
 
   /**
    * react-native-screens는 화면 상태를 스스로 되살리지 않는다. 시스템이 프로세스를 되살릴 때 저장된 Fragment를 다시

@@ -1,6 +1,6 @@
 import { initLlama } from 'llama.rn';
 
-import Files from '../src/native/NativeSpendbackFiles';
+import Files from '../src/native/NativeSpendBackFiles';
 import { llamaNarrator } from '../src/retro/llama';
 import { INFERENCE } from '../src/retro/models';
 import { NarratorError } from '../src/retro/narrate';

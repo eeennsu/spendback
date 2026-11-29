@@ -62,7 +62,7 @@ const sliceOpacity = (color: CategoryColor | null) => (color ? 1 : REST_OPACITY)
  * "그 외 N개"의 빗금. 회색 조각 위에 45도 빗금을 덮어 카테고리 하나인 회색 조각과 묶음을 가른다. 선 색은 다른 SVG와 같이
  * 클래스(stroke-fg-muted)로 정한다. 패턴 id는 Svg마다 달라야 한 화면의 도넛과 견본이 서로 덮지 않는다
  */
-function Hatch({ id, cell }: { id: string; cell: number }) {
+function Hatch({ id, cell, angle = 45 }: { id: string; cell: number; angle?: number }) {
   return (
     <Defs>
       <Pattern
@@ -70,7 +70,7 @@ function Hatch({ id, cell }: { id: string; cell: number }) {
         width={cell}
         height={cell}
         patternUnits='userSpaceOnUse'
-        patternTransform='rotate(45)'
+        patternTransform={`rotate(${angle})`}
       >
         <Divider
           className='stroke-fg-muted'
@@ -157,6 +157,47 @@ export type Slice = {
   color: CategoryColor | null;
 };
 
+const LABEL_FONT = 14;
+const LABEL_HEIGHT = 16;
+/** 고리 바깥에서 글자까지의 틈(조각에 붙어 보이지 않게) */
+const LABEL_GAP = 18;
+const MIN_MARGIN = 28;
+/** 글자 하나를 0.75em으로 넉넉히 잡은 폭. 테스트가 같은 값으로 겹침을 잰다 */
+export const labelWidth = (text: string) => text.length * LABEL_FONT * 0.75;
+
+/**
+ * % 글자 자리. 각도 순서로 놓으며, 앞서 놓은 글자 상자와 겹치면 반지름 방향으로 글자 높이만큼 바깥으로 민다. 상자는 유한하고
+ * 밀수록 어떤 상자와도 멀어져 끝에는 겹치지 않는 자리가 있다. 작은 조각이 여러 개 이어져도 겹치지 않는다. y는 글자 가운데다
+ */
+function placeLabels(
+  slices: Slice[],
+  percents: string[],
+  fractions: number[],
+  starts: number[],
+  center: number,
+  radius: number,
+) {
+  const placed: Array<{ i: number; x: number; y: number; w: number }> = [];
+  slices.forEach((slice, i) => {
+    // 색 없는 카테고리 조각은 작아도 %를 적는다. 색으로 표의 줄을 이을 수 없다
+    if (!(fractions[i] >= 0.05 || (!slice.rest && slice.color === null))) return;
+    const angle = -Math.PI / 2 + 2 * Math.PI * (starts[i] + fractions[i] / 2);
+    const w = labelWidth(percents[i]);
+    for (let k = 0; ; k++) {
+      const x = center + (radius + k * LABEL_HEIGHT) * Math.cos(angle);
+      const y = center + (radius + k * LABEL_HEIGHT) * Math.sin(angle);
+      const clear = placed.every(
+        o => Math.abs(o.x - x) >= (o.w + w) / 2 || Math.abs(o.y - y) >= LABEL_HEIGHT,
+      );
+      if (clear) {
+        placed.push({ i, x, y, w });
+        return;
+      }
+    }
+  });
+  return placed;
+}
+
 /**
  * 카테고리 도넛. 조각마다 바깥에 %를 적고, 같은 값의 표가 차트의 대체 텍스트다(DESIGN.md 4.4). 색은 카테고리를 따른다:
  * 순위를 따르면 같은 카테고리가 달마다 다른 색이 된다. 표의 견본이 조각과 이름을 잇는다
@@ -164,8 +205,6 @@ export type Slice = {
 export function Donut({ slices, percents }: { slices: Slice[]; percents: string[] }) {
   const hatch = useHatchId();
   const size = 200;
-  // 오른쪽·왼쪽 조각의 % 글자가 Svg 밖으로 나가면 잘린다(48%의 %가 잘렸다). 좌우에 여백을 두고 viewBox로 그린다
-  const margin = 28;
   const width = 26;
   const r = 62;
   const c = 2 * Math.PI * r;
@@ -173,6 +212,21 @@ export function Donut({ slices, percents }: { slices: Slice[]; percents: string[
   const fractions = slices.map(s => (total > 0 ? s.amount / total : 0));
   // 조각마다 시작 위치(앞 조각들의 합)
   const starts = fractions.map((_, i) => fractions.slice(0, i).reduce((n, f) => n + f, 0));
+  const labels = placeLabels(
+    slices,
+    percents,
+    fractions,
+    starts,
+    size / 2,
+    r + width / 2 + LABEL_GAP,
+  );
+  // % 글자가 Svg 밖으로 나가면 잘린다(48%의 %가 잘렸다). 글자 상자가 다 들어오게 고리 중심 기준 대칭으로 viewBox를 넓힌다
+  const half = size / 2;
+  const reachX = Math.max(
+    half + MIN_MARGIN,
+    ...labels.map(l => Math.abs(l.x - half) + l.w / 2 + 2),
+  );
+  const reachY = Math.max(half, ...labels.map(l => Math.abs(l.y - half) + LABEL_HEIGHT / 2 + 2));
   return (
     <View
       className='items-center'
@@ -181,15 +235,16 @@ export function Donut({ slices, percents }: { slices: Slice[]; percents: string[
     >
       <Svg
         testID='donut'
-        width={size + 2 * margin}
-        height={size}
-        viewBox={`${-margin} 0 ${size + 2 * margin} ${size}`}
+        width={2 * reachX}
+        height={2 * reachY}
+        viewBox={`${half - reachX} ${half - reachY} ${2 * reachX} ${2 * reachY}`}
       >
-        {slices.some(slice => slice.rest) && <Hatch id={hatch} cell={5} />}
+        {/* 조각 고리가 -90도 돌아 있어 패턴도 같이 돈다. 견본과 같은 "/"가 되게 135도로 되돌린다 */}
+        {slices.some(slice => slice.rest) && <Hatch id={hatch} cell={5} angle={135} />}
         {slices.map((slice, i) => {
           const fraction = fractions[i];
           const start = starts[i];
-          const angle = -Math.PI / 2 + 2 * Math.PI * (start + fraction / 2);
+          const label = labels.find(l => l.i === i);
           return [
             <Ring
               key={`ring-${slice.key}`}
@@ -221,13 +276,13 @@ export function Donut({ slices, percents }: { slices: Slice[]; percents: string[
               />
             ),
             // 색 없는 카테고리 조각은 작아도 %를 적는다. 색으로 표의 줄을 이을 수 없다
-            (fraction >= 0.05 || (!slice.rest && slice.color === null)) && (
+            label && (
               <Label
                 key={`label-${slice.key}`}
                 testID={`label-${slice.key}`}
                 className='fill-fg-muted'
-                x={size / 2 + (r + width / 2 + 14) * Math.cos(angle)}
-                y={size / 2 + (r + width / 2 + 14) * Math.sin(angle) + 4}
+                x={label.x}
+                y={label.y + 4}
                 fontSize={14}
                 textAnchor='middle'
               >

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 
 import { registerGlobalCss } from '../jest/css';
-import { Donut, Swatch } from '../src/ui/charts';
+import { Donut, Swatch, labelWidth } from '../src/ui/charts';
 
 // 차트는 스크린 리더에서 숨겨 두어 숨긴 요소까지 찾는다
 const HIDDEN = { includeHiddenElements: true };
@@ -32,6 +32,36 @@ describe('Donut', () => {
       const half = (text.length * 14 * 0.75) / 2;
       expect(x + half).toBeLessThanOrEqual(minX + vbWidth);
       expect(x - half).toBeGreaterThanOrEqual(minX);
+    }
+  });
+
+  test('이어진 작은 색 없는 조각의 % 글자가 서로 겹치지 않고 모두 그림 안에 든다', async () => {
+    // 12시 방향 바로 왼쪽에 1~3%가 이어진다(10월 내역에서 "3%1%"로 겹쳤다). 1% 조각 일곱 개가 이어진 경우도 같다
+    const tiny = Array.from({ length: 7 }, (_, i) => ({
+      key: `t${i}`,
+      label: `t${i}`,
+      amount: i === 0 ? 3 : 1,
+      color: null,
+    }));
+    const slices = [{ key: 'big', label: '큰', amount: 90, color: 1 as const }, ...tiny];
+    const percents = slices.map(slice => `${slice.amount}%`);
+    await render(<Donut slices={slices} percents={percents} />);
+    const { minX, minY, vbWidth, vbHeight } = find('donut').props;
+    const boxes = tiny.map(slice => {
+      const label = find(`label-${slice.key}`).props;
+      const w = labelWidth(`${slice.amount}%`);
+      // 글자 기준선이 가운데보다 4 아래다
+      return { x: label.x[0], y: label.y[0] - 4, w };
+    });
+    for (const [i, a] of boxes.entries()) {
+      expect(a.x - a.w / 2).toBeGreaterThanOrEqual(minX);
+      expect(a.x + a.w / 2).toBeLessThanOrEqual(minX + vbWidth);
+      expect(a.y - 8).toBeGreaterThanOrEqual(minY);
+      expect(a.y + 8).toBeLessThanOrEqual(minY + vbHeight);
+      for (const b of boxes.slice(i + 1)) {
+        const apart = Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= 16;
+        expect(apart).toBe(true);
+      }
     }
   });
 

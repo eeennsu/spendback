@@ -41,6 +41,7 @@ npm의 `@eeennsu/native`를 Expo 없이 RN CLI 앱(RN 0.87.1)에 붙였다. 2026
 | `nativewind` · `react-native-css` | 5.0.0-preview.4 · 3.0.7 | DS peer가 정확한 버전을 요구한다(DS 스펙 C-19) |
 | `react-native-reanimated` · `react-native-worklets` | 4.7.0 · 0.13.0 | react-native-css가 애니메이션용으로 `require("react-native-reanimated")`를 한다. Metro는 함수 안의 require도 풀어야 하므로 없으면 번들이 깨진다. PRD 8장의 차트도 Reanimated 4를 쓴다 |
 | `react-native-svg` | 15.15.5 | DS 아이콘(lucide-react-native)의 peer |
+| `lucide-react-native` | 1.41.0 | 카테고리 아이콘을 `lucide-react-native/icons/<이름>` 경로로 직접 가져온다. DS의 dependencies라 pnpm 격리 레이아웃에서는 앱이 찾지 못해 DS와 같은 버전으로 직접 설치한다(1.10) |
 | `tailwindcss` · `@tailwindcss/postcss` · `postcss` | ^4.3.3 · ^4.3.3 · ^8.5.28 | 빌드 때 global.css를 Tailwind로 컴파일한다(개발 의존성) |
 | `lightningcss` | 1.30.1 | react-native-css의 peer. 1.30.1이 아니면 컴파일 결과를 읽지 못한다(DS 구현 노트 N-7) |
 | `@types/node` | ^22 | Jest 도우미(`jest/css.ts`)가 fs·path를 쓴다 |
@@ -186,6 +187,16 @@ Pixel_4a 에뮬레이터(1.8과 같은 AVD)에서 앱 데이터를 비우고 "�
 | 5 | 차트 색 | 도넛 1번째 조각(brand)과 3번째(chart-3 청록)가 같은 계열로 보였다 → chart-3을 파랑으로 바꿨다(2장 "차트 색") |
 | 6 | 다크 표면 | canvas · surface는 청록 기운이고 surface-muted · surface-hover · border는 DS base 회색이다. 칩 · 입력 칸 채움과 카드의 명도 차이가 1.19에서 1.13으로 줄었지만 칩은 글자로, 입력 칸은 라벨로 읽힌다 |
 | 7 | 켜진 채 다크로 바꾸기 | 처음 한 번, 가려져 있던 내역 차트 카드가 흰 바탕에 흰 글자로 그려졌다. 앱을 다시 켜면 맞고, 같은 순서로 두 번 더 바꿨을 때는 재현되지 않았다. 0.4.1에서도 그랬는지는 보지 않았다 |
+
+### 1.10 DS 0.7.0(2026-11-29)
+
+카테고리 고정 색·아이콘(PRD 12장 13번)을 위해 0.6.0에서 0.7.0으로 올렸다. 설치한 README `## 소비 규칙`의 "0.7.0에서 달라진 것" 중 이 앱에 닿는 것은 아래다. 이 올림은 화면 모양을 바꾸지 않는다.
+
+- `Icon`의 `svg` prop이 아이콘 컴포넌트를 직접 받는다(`name`과 `svg` 중 하나만). 카테고리 아이콘이 이 통로를 쓴다. 앱은 `lucide-react-native`를 DS와 같은 `1.41.0`으로 직접 설치하고 아이콘마다 `lucide-react-native/icons/<이름>` 경로로 가져온다(목록 파일에서 가져오면 아이콘 전부가 번들에 든다, DS 구현 노트 F-22). jest는 이미 `lucide-react-native`와 `.mjs`를 변환해 설정을 바꾸지 않았다.
+- 앱이 더하는 색 토큰(`@theme inline`)이 계약이 됐다. global.css의 `chart-2`~`chart-8`이 이미 이 모양(`:root` · 다크 · `@theme inline`)이라 옮기지 않았다.
+- 간격 `9` · `10`, `bg-success` · `bg-warning` · `bg-info`가 생겼다. 앱 코드에 이 클래스를 붙인 곳이 없어(`git grep`) 화면이 바뀌지 않는다.
+- 닿지만 쓰지 않는 것: `Divider`, `Icon`의 `variant="soft"`, `Text`의 `numberOfLines`, 밀도 재선언(C-5d).
+- 확인: 전체 테스트 · 타입 검사 · 린트 통과. 에뮬레이터에서 본 것은 없다.
 
 ## 2. 앱 색
 
@@ -339,6 +350,7 @@ DS 간격 키(`1`·`2`·`3`·`4`·`6`·`8`·`12`·`16`·`20`·`24` = 4~96px) 안
 - 카드는 테두리 · 그림자 없이 canvas와의 명도 차이로 뜬다. 입력 칸과 칩은 테두리 대신 채움이다(DS 0.4.0 기본값, 2장)
 - 입력 칸은 앱에서 `pl-4 pr-4`를 더한다. DS Input의 `px-4`는 `paddingInline`이 되는데, Android TextInput은 `padding`·`paddingHorizontal`·`paddingLeft/Start`(오른쪽도 같다)가 없으면 테마의 편집 칸 여백(약 4dp)을 Start·End에 넣고, Yoga에서 Start·End가 `paddingInline`(Horizontal)을 이긴다(RN 0.87 `AndroidTextInputComponentDescriptor.h`). 그래서 글자가 칸 왼쪽에 붙었다(2026-10-17). DS가 고치면 뺀다
 - 그림자는 떠 있는 요소(FAB)만. 시트는 scrim(`bg-overlay`)으로 분리한다
+- 카테고리 아이콘은 `src/ui/categoryIcons.ts`의 26개를 DS `Icon`의 아이콘 통로(`svg`)로 그린다.
 - 아이콘은 DS Button의 `icon`과 DS `Icon`으로만 쓴다. 이모지와 손으로 그린 SVG는 쓰지 않는다. 이 규칙은 앱이 그리는 아이콘에만 해당한다. 사용자가 정한 이름(카테고리, 이유 태그, 고정비 항목, 메모)은 이모지까지 그대로 보인다. 편한가계부에서 옮긴 카테고리(`💰 개인 용돈`)가 내역 줄, 홈, 회고 폴백 문장에서 글자와 어긋나지 않는 것을 에뮬레이터에서 확인했다(2026-10-05). 내역 줄만은 이름 맨 앞의 이모지를 떼어 왼쪽 칸에 세운다(`leadingEmoji`, `src/domain/entry.ts`). 아랫줄 맨 앞의 컬러 이모지가 줄에서 가장 튀어 보조 정보가 제목보다 먼저 읽혔고, 이모지 유무로 아랫줄 시작점이 들쭉날쭉했다(실기기 다크, 2026-10-05). 이름은 바꾸지 않고 보이는 자리만 나눈다. Hermes의 정규식 유니코드 속성 지원을 믿지 않고 코드 포인트 범위로 본다
 - 움직임은 화면 전환·시트(네이티브), 누름 표시(`active:`로 표면 한 단계 진하게)뿐이다. 회고 문장은 필드가 완성될 때마다 나타나고 타자 효과는 없다(PRD 4.6)
 - 누름 표시는 Android 리플이 아니라 클래스다. DS Button·Chip이 `active:opacity-80`이라 눌림 어휘를 하나로 맞춘다. 리플에 색(`android_ripple.color`)을 주면 JS 값이라 앱 색 재선언(C-5b)이 닿지 않고(DS 알려진 동작 11), 색을 빼면 테마의 중립색(`colorControlHighlight`)이라 쓸 수는 있다. 12장 6번에서는 모든 줄·헤더 버튼·탭을 클래스 눌림으로 맞췄다. 목록 줄에 색 없는 리플을 쓰는 안은 실기기에서 비교한다. 버튼과 칩은 DS의 `active:opacity-80`(색이 아니라 투명도라 className으로 바꾼 배경도 따라간다), 목록 줄과 접는 줄은 `active:bg-surface-hover`(표면이 한 단계 진해진다)

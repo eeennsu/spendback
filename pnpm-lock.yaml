@@ -11,8 +11,8 @@ importers:
   .:
     dependencies:
       '@eeennsu/native':
-        specifier: 0.6.0
-        version: 0.6.0(@types/react@19.3.0)(nativewind@5.0.0-preview.4(react-native-css@3.0.7(lightningcss@1.30.1)(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(tailwindcss@4.3.3))(react-native-css@3.0.7(lightningcss@1.30.1)(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(react-native-svg@15.15.5(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)
+        specifier: 0.7.0
+        version: 0.7.0(@types/react@19.3.0)(nativewind@5.0.0-preview.4(react-native-css@3.0.7(lightningcss@1.30.1)(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(tailwindcss@4.3.3))(react-native-css@3.0.7(lightningcss@1.30.1)(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(react-native-svg@15.15.5(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)
       '@op-engineering/op-sqlite':
         specifier: 18.2.5
         version: 18.2.5(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3)
@@ -34,6 +34,9 @@ importers:
       llama.rn:
         specifier: 0.12.9
         version: 0.12.9(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3)
+      lucide-react-native:
+        specifier: 1.41.0
+        version: 1.41.0(react-native-svg@15.15.5(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3)
       nativewind:
         specifier: 5.0.0-preview.4
         version: 5.0.0-preview.4(react-native-css@3.0.7(lightningcss@1.30.1)(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(tailwindcss@4.3.3)
@@ -946,8 +949,8 @@ packages:
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
 
-  '@eeennsu/native@0.6.0':
-    resolution: {integrity: sha512-5CM3MM2pGPsc323Ira9W6B2Efr4wjjn40yeTQlnmCkgfQztAkaXrUGxy4UbJBLKsbjZEEDFvIuKD0nMo31GOWg==}
+  '@eeennsu/native@0.7.0':
+    resolution: {integrity: sha512-ioLonKVjm2UMCKxFgJxQCVoXw+knJTgTDiLR0eZDCbfR6/j5oK5TaVEp+8etyEZxgebS/4jpLix4gkp5LKC+1w==}
     peerDependencies:
       nativewind: 5.0.0-preview.4
       react: '>=19'
@@ -956,8 +959,8 @@ packages:
       react-native-svg: '*'
       tailwindcss: '>=4.1'
 
-  '@eeennsu/tokens@0.6.0':
-    resolution: {integrity: sha512-wdN7/KBgxYysAYhARCltfuk27tP65nw1qbNxn4tse6KOk/C1el6H5QLhZFJCmLijTnTSzaX9gW2cFdJ9hw2xlA==}
+  '@eeennsu/tokens@0.7.0':
+    resolution: {integrity: sha512-mQZVjsjIiSIZgYAs5yzTeyQwn5b88UM+ZorOoQr8iA0UxP+ekfB4I5zgXD0TP7lyApw2wvmGn5JbPZCpw9zQSA==}
     peerDependencies:
       '@types/react': '*'
     peerDependenciesMeta:
@@ -6426,9 +6429,9 @@ snapshots:
 
   '@drizzle-team/brocli@0.10.2': {}
 
-  '@eeennsu/native@0.6.0(@types/react@19.3.0)(nativewind@5.0.0-preview.4(react-native-css@3.0.7(lightningcss@1.30.1)(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(tailwindcss@4.3.3))(react-native-css@3.0.7(lightningcss@1.30.1)(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(react-native-svg@15.15.5(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)':
+  '@eeennsu/native@0.7.0(@types/react@19.3.0)(nativewind@5.0.0-preview.4(react-native-css@3.0.7(lightningcss@1.30.1)(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(tailwindcss@4.3.3))(react-native-css@3.0.7(lightningcss@1.30.1)(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(react-native-svg@15.15.5(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3)(tailwindcss@4.3.3)':
     dependencies:
-      '@eeennsu/tokens': 0.6.0(@types/react@19.3.0)
+      '@eeennsu/tokens': 0.7.0(@types/react@19.3.0)
       lucide-react-native: 1.41.0(react-native-svg@15.15.5(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3)
       nativewind: 5.0.0-preview.4(react-native-css@3.0.7(lightningcss@1.30.1)(react-native@0.87.1(@babel/core@7.29.7)(@react-native-community/cli@20.2.0(typescript@6.0.3))(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.2.3))(react@19.2.3))(tailwindcss@4.3.3)
       react: 19.2.3
@@ -6440,7 +6443,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react'
 
-  '@eeennsu/tokens@0.6.0(@types/react@19.3.0)':
+  '@eeennsu/tokens@0.7.0(@types/react@19.3.0)':
     optionalDependencies:
       '@types/react': 19.3.0
 

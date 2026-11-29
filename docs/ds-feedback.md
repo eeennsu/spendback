@@ -1,0 +1,12 @@
+# DS 피드백
+
+- 2026-11-29 · 앱 전체 · 간격·글자를 앱 단위로 조절하는 통로가 없다. 2026-11-28에 사용자 요청으로 `global.css` `@theme`에서 `--spacing-3/4/6/8`과 `--text-sm`~`2xl`을 한 단 줄였는데, 0.6.0 README는 간격·타이포 변수를 재선언 대상이 아니라고 적어 계약 밖이다. 색·표면·모서리처럼 밀도(간격 리듬·글자 스텝)를 앱이 고르는 통로가 필요하다(다음 R 개정 후보, DS 비교 실험 Q13) · design-flow
+- 2026-11-29 · 홈 · 줄 앞 앵커로 쓰는 "연한 원 안 아이콘"이 없다. Icon은 `tone`만 받아 원과 `bg-*-subtle`을 호출부가 `p-2 rounded-full` 등으로 조합했다 · design-flow
+- 2026-11-29 · 홈 · warning 채움 토큰(`--bg-warning`)이 없어 예산 90% 이상 막대에 글자색 토큰 `bg-fg-warning`을 채움으로 썼다 · design-flow
+- 2026-11-29 · 홈 · Text에 무게 prop이 없어 핵심 맥락 한 줄을 semibold로 올리려면 `className='font-semibold'`를 쓴다 · design-flow
+- 2026-11-29 · 홈 · Card 하나를 누름 영역 둘로 나누는 통로가 없다. `Card className='overflow-hidden p-0'` 안에 Pressable 둘을 넣어 만들었다 · design-flow
+- 2026-11-29 · 홈 · 간격 키에 9·10(36·40px)이 없어 아이콘 원 지름을 `p-2` + Icon md로 맞췄다. 앱이 `--spacing-8`을 28로 줄여 둔 탓에 `size-8`도 작다 · design-flow
+- 2026-11-29 · 홈 · Divider가 없어 섹션 구분을 `View` + `bg-surface-muted`나 `border-t`로 그었다 · design-flow
+- 2026-11-29 · 홈 · IconName 28개에 식비·쇼핑 같은 카테고리 성격의 아이콘이 없어 최근 지출 줄에 아이콘 앵커를 둘 수 없다 · design-flow
+- 2026-11-29 · 홈 · Text에 `numberOfLines`가 없어 한 줄 말줄임 제목은 RN Text로 그린다 · design-flow
+- 2026-11-29 · 앱 전체 · 메인 색 재선언이 Android가 그리는 강조색(스위치 · 커서 · AlertDialog · 날짜 대화상자)과 첫 프레임 창 배경에 닿지 않는다. 앱이 `colors.xml`에 값을 옮겨 적어야 하는데 README에는 JS 토큰 객체(알려진 동작 11)만 적혀 있다. 다크는 채움 brand가 어두운 대화상자 위에서 흐려 fg-brand 값을 따로 골라야 했다 · design-flow

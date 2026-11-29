@@ -17,14 +17,15 @@ import { mutate } from './data';
 export type Generation =
   | { status: 'idle' }
   /**
-   * templates는 나온 headline·insight의 틀이다. 회고 상세가 카드의 비교 줄을 정하는 데 쓴다. started는 모델이 첫 토큰을
-   * 냈는가다. 그 전에는 모델을 올리고 기록을 읽는 중이다
+   * templates는 나온 headline·insight의 틀이다. 회고 상세가 카드의 비교 줄을 정하는 데 쓴다. loaded는 모델을 다
+   * 올렸는가, started는 모델이 첫 토큰을 냈는가다. 그 사이에는 기록(프롬프트)을 읽는 중이다
    */
   | {
       status: 'writing';
       sentences: string[];
       templates: string[];
       retrying: boolean;
+      loaded: boolean;
       started: boolean;
     }
   /** 방금 만들어 저장했다. 화면의 DB 읽기가 따라오기 전에도 새 회고를 보인다 */
@@ -110,8 +111,21 @@ export function useGeneration(period: PeriodRef) {
     // 카드 알림 추천이 모델을 쓰고 있으면 멈추고 내린다. 다음 로드는 내린 뒤에 한다(llama.ts releasing)
     void stopCardSuggestions();
     // 회고의 지시문은 늘 같아 처리 결과를 세션 파일로 다시 쓴다(PRD 6장)
-    narrator.current = llamaNarrator(modelPath(model), { reuseSystem: true });
-    setState({ status: 'writing', sentences: [], templates: [], retrying: false, started: false });
+    narrator.current = llamaNarrator(modelPath(model), {
+      reuseSystem: true,
+      onLoaded: () => {
+        if (controller.current !== abort) return;
+        setState(s => (s.status === 'writing' && !s.loaded ? { ...s, loaded: true } : s));
+      },
+    });
+    setState({
+      status: 'writing',
+      sentences: [],
+      templates: [],
+      retrying: false,
+      loaded: false,
+      started: false,
+    });
 
     // 토큰이 오래 오지 않으면 "쓰는 중"에 멈춰 있지 않고 폴백으로 간다. 네이티브 호출이 돌아오지 않아도 화면은 풀린다.
     // 세션 파일이 원인일 수 있어 지우고, 다시 시도는 세션 없이 한다
@@ -171,6 +185,7 @@ export function useGeneration(period: PeriodRef) {
             sentences: [],
             templates: [],
             retrying: true,
+            loaded: true,
             started: true,
           }),
       });

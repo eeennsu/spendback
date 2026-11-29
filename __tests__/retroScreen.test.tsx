@@ -183,9 +183,18 @@ test('끝난 달을 처음 열면 만들기 시작하고, 취소하면 모델을
   await mount('2026-08-01');
 
   expect(await screen.findByText(/모델을 준비하는 중/)).toBeOnTheScreen();
-  expect(llamaNarrator).toHaveBeenCalledWith(expect.stringContaining(QWEN.fileName), {
-    reuseSystem: true,
+  expect(llamaNarrator).toHaveBeenCalledWith(
+    expect.stringContaining(QWEN.fileName),
+    expect.objectContaining({ reuseSystem: true }),
+  );
+  // 스피너와 경과 시간이 상태 줄 옆에 있고, 기다리는 동안 무엇이 생성을 멈추는지 알린다
+  expect(screen.getByTestId('retro-busy', { includeHiddenElements: true })).toBeOnTheScreen();
+  expect(screen.getByText(/화면을 나가면 멈춰요/)).toBeOnTheScreen();
+  // 모델을 다 올리면 기록을 읽는 단계로 바뀐다
+  await act(async () => {
+    jest.mocked(llamaNarrator).mock.calls[0][1]?.onLoaded?.();
   });
+  expect(screen.getByText(/기록을 읽는 중/)).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: '취소' }));
 
   expect(await screen.findByText('만들기를 취소했어요')).toBeOnTheScreen();

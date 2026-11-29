@@ -1,6 +1,7 @@
 import { Button, Card, Stack, Text } from '@eeennsu/native';
 import { type StaticScreenProps, useFocusEffect, useNavigation } from '@react-navigation/native';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ActivityIndicator } from 'react-native';
 import { Text as RNText, View } from 'react-native-css/components';
 
 import { allBudgets } from '../db/budgets';
@@ -383,17 +384,25 @@ function Narrative({
   let status: { text: string; lead: boolean };
   let body: ReactNode;
   if (generation.status === 'writing') {
-    // 첫 토큰 전에는 모델을 올리고 기록을 읽는다. 폰에서 수십 초라 멈춘 것처럼 보이지 않게 따로 쓴다
+    // 첫 토큰 전에는 모델을 올리고(몇 초) 기록을 읽는다(폰에서 수십 초). 멈춘 것처럼 보이지 않게 단계를 나눠 쓰고,
+    // 상태 줄 옆에 스피너와 경과 시간을 둔다
     status = {
       text: generation.retrying
         ? '다시 쓰는 중'
         : generation.started
           ? '쓰는 중'
-          : '모델을 준비하는 중이에요. 처음에는 1분쯤 걸려요',
+          : generation.loaded
+            ? '기록을 읽는 중이에요'
+            : '모델을 준비하는 중이에요',
       lead: false,
     };
     body = (
       <>
+        {!generation.started && (
+          <Prose size='sm' tone='muted'>
+            1분쯤 걸릴 수 있어요. 다른 앱으로 가거나 이 화면을 나가면 멈춰요
+          </Prose>
+        )}
         {generation.sentences.map((sentence, i) => (
           <Prose key={sentence} size={i === 0 ? 'xl' : 'md'}>
             {sentence}
@@ -487,15 +496,42 @@ function Narrative({
     );
   }
 
+  const busy = generation.status === 'writing';
   return (
     <Card className='gap-3'>
-      <View accessibilityLiveRegion='polite' collapsable={false}>
-        <Prose size={status.lead ? 'md' : 'sm'} tone={status.lead ? 'default' : 'muted'}>
-          {status.text}
-        </Prose>
+      {/* 스피너와 경과 시간은 live region 밖에 둔다. 안에 두면 초마다 다시 읽는다 */}
+      <View className='flex-row items-center gap-2'>
+        {busy && (
+          // 색을 주지 않으면 Android가 앱 테마의 강조색(brand)으로 그린다(DESIGN.md 3.5 앱 테마)
+          <View testID='retro-busy' importantForAccessibility='no-hide-descendants'>
+            <ActivityIndicator size='small' />
+          </View>
+        )}
+        <View accessibilityLiveRegion='polite' collapsable={false} className='flex-1'>
+          <Prose size={status.lead ? 'md' : 'sm'} tone={status.lead ? 'default' : 'muted'}>
+            {status.text}
+          </Prose>
+        </View>
+        {busy && <Elapsed />}
       </View>
       {body}
     </Card>
+  );
+}
+
+/** 생성을 시작한 뒤 지난 시간. 기다림이 길어 멈춘 게 아님을 보인다. 스크린 리더에는 숨긴다 */
+function Elapsed() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds(s => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <View importantForAccessibility='no-hide-descendants'>
+      <Text size='sm' tone='muted' className='tabular-nums'>
+        {`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}
+      </Text>
+    </View>
   );
 }
 

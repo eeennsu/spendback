@@ -116,8 +116,12 @@ const settle = (task: () => unknown) =>
  *
  * @param modelPath 받은 모델 파일. 없으면 null이고 생성은 "모델 없음" 폴백이다
  * @param options.reuseSystem 지시문 처리 결과를 세션 파일로 다시 쓴다(회고). 컨텍스트마다 첫 생성 때 한 번 한다
+ * @param options.onLoaded 모델을 다 올렸다. 그 뒤로는 프롬프트를 처리한다(회고 상세의 대기 문구)
  */
-export function llamaNarrator(modelPath: string | null, options: { reuseSystem?: boolean } = {}) {
+export function llamaNarrator(
+  modelPath: string | null,
+  options: { reuseSystem?: boolean; onLoaded?: () => void } = {},
+) {
   let context: Promise<LlamaContext> | undefined;
   /** 이 컨텍스트에 지시문 세션을 올렸다 */
   let primed = false;
@@ -153,6 +157,7 @@ export function llamaNarrator(modelPath: string | null, options: { reuseSystem?:
     const llama = await load();
     // 로드하는 동안 취소됐으면 시작하지 않는다. release가 곧 이 컨텍스트를 내린다
     if (signal.aborted) return '';
+    options.onLoaded?.();
     // llama.rn 0.12.9의 completion은 채팅 서식을 만든 뒤 생성을 시작하며 중단 표시를 지운다(rewind). 그 사이에 온
     // 취소가 지워지지 않게, 취소하면 생성이 끝날 때까지 되풀이해 멈춘다
     let finished = false;

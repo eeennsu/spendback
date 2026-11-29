@@ -10,3 +10,4 @@
 - 2026-11-29 · 홈 · IconName 28개에 식비·쇼핑 같은 카테고리 성격의 아이콘이 없어 최근 지출 줄에 아이콘 앵커를 둘 수 없다 · design-flow
 - 2026-11-29 · 홈 · Text에 `numberOfLines`가 없어 한 줄 말줄임 제목은 RN Text로 그린다 · design-flow
 - 2026-11-29 · 앱 전체 · 메인 색 재선언이 Android가 그리는 강조색(스위치 · 커서 · AlertDialog · 날짜 대화상자)과 첫 프레임 창 배경에 닿지 않는다. 앱이 `colors.xml`에 값을 옮겨 적어야 하는데 README에는 JS 토큰 객체(알려진 동작 11)만 적혀 있다. 다크는 채움 brand가 어두운 대화상자 위에서 흐려 fg-brand 값을 따로 골라야 했다 · design-flow
+- 2026-11-29 · 회고 상세 · 스피너(로딩 표시) 컴포넌트가 없어 RN `ActivityIndicator`를 색 없이 쓴다. Android는 앱 테마 강조색으로 그려 색 재선언과 따로 맞춰야 한다 · design-flow

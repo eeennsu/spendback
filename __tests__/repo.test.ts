@@ -19,7 +19,9 @@ import {
   allFixedCosts,
   categoryNameTaken,
   isDuplicateName,
+  setCategoryColor,
   setCategoryHidden,
+  setCategoryIcon,
 } from '../src/db/lists';
 import { saveRetrospective } from '../src/db/retrospectives';
 import { cardInbox, categories } from '../src/db/schema';
@@ -215,6 +217,36 @@ describe('목록·예산·설정', () => {
     expect((await allCategories(db)).find(c => c.name === '반려동물')?.hidden).toBe(true);
     expect(await categoryNameTaken(db, 'expense', '식비')).toBe(true);
     expect(await categoryNameTaken(db, 'income', '식비')).toBe(false);
+  });
+
+  test('색을 옮기면 원래 주인이 비고, 숨긴 주인도 같다', async () => {
+    const db = testDb();
+    const color = async (id: number) => (await allCategories(db)).find(c => c.id === id)?.color;
+    await setCategoryColor(db, 3, 1);
+    expect([await color(1), await color(3)]).toEqual([null, 1]);
+    await setCategoryHidden(db, 6, true);
+    await setCategoryColor(db, 5, 6);
+    expect([await color(6), await color(5)]).toEqual([null, 6]);
+    expect((await allCategories(db)).find(c => c.id === 6)?.hidden).toBe(true);
+    await setCategoryColor(db, 5, 6);
+    expect(await color(5)).toBe(6);
+  });
+
+  test('수입 카테고리에 색을 주면 아무것도 바뀌지 않는다', async () => {
+    const db = testDb();
+    const before = await allCategories(db);
+    const income = before.find(c => c.type === 'income')?.id ?? 0;
+    await expect(setCategoryColor(db, income, 1)).rejects.toThrow();
+    expect(await allCategories(db)).toEqual(before);
+  });
+
+  test('아이콘을 바꾸고 비운다', async () => {
+    const db = testDb();
+    const icon = async () => (await allCategories(db)).find(c => c.id === 1)?.icon;
+    await setCategoryIcon(db, 1, 'car');
+    expect(await icon()).toBe('car');
+    await setCategoryIcon(db, 1, null);
+    expect(await icon()).toBeNull();
   });
 
   test('예산은 그 달부터 적용하고 같은 달은 덮어쓴다', async () => {

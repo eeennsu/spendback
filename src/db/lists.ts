@@ -1,6 +1,7 @@
 import { and, asc, eq, isNotNull, max } from 'drizzle-orm';
 
 import type { Db } from '.';
+import { type CategoryColor, type CategoryIcon, moveColor } from '../domain/categoryLook';
 import { splitInstallment } from '../domain/fixedCost';
 import { categories, fixedCosts, reasonTags, transactions } from './schema';
 import { type TransactionInput, type Writer, addTransaction } from './transactions';
@@ -16,7 +17,7 @@ export type ReasonTagRow = typeof reasonTags.$inferSelect;
 export type FixedCostRow = typeof fixedCosts.$inferSelect;
 
 /** 숨긴 것까지 모두. 이름 지도와 편집 화면이 쓴다 */
-export function allCategories(db: Db) {
+export function allCategories(db: Writer) {
   return db.select().from(categories).orderBy(asc(categories.type), asc(categories.sortOrder));
 }
 
@@ -43,6 +44,19 @@ export function renameCategory(db: Db, id: number, name: string) {
 
 export function setCategoryHidden(db: Db, id: number, hidden: boolean) {
   return db.update(categories).set({ hidden }).where(eq(categories.id, id));
+}
+
+/** 색을 옮긴다. 읽기와 쓰기를 한 트랜잭션에 묶고, moveColor가 던지면(수입 등) 아무것도 쓰지 않는다 */
+export function setCategoryColor(db: Db, id: number, color: CategoryColor | null) {
+  return db.transaction(async tx => {
+    for (const change of moveColor(await allCategories(tx), id, color)) {
+      await tx.update(categories).set({ color: change.color }).where(eq(categories.id, change.id));
+    }
+  });
+}
+
+export function setCategoryIcon(db: Db, id: number, icon: CategoryIcon | null) {
+  return db.update(categories).set({ icon }).where(eq(categories.id, id));
 }
 
 export async function addReasonTag(db: Db, name: string) {

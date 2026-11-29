@@ -1,4 +1,4 @@
-import { defaultLook } from '../src/domain/categoryLook';
+import { anchorLook, colorOwners, defaultLook, moveColor } from '../src/domain/categoryLook';
 
 const seed = (type: 'expense' | 'income', name: string) =>
   defaultLook({ type, name, isDefault: true });
@@ -39,4 +39,77 @@ test('색이 있는 기본 카테고리의 색은 서로 다르다', () => {
   const names = ['식비', '카페·간식', '배달', '교통', '쇼핑', '생활', '주거·통신'];
   const colors = names.map(name => seed('expense', name).color);
   expect(new Set(colors).size).toBe(7);
+});
+
+describe('moveColor', () => {
+  const rows = [
+    { id: 1, type: 'expense' as const, color: 1 as const },
+    { id: 3, type: 'expense' as const, color: 3 as const },
+    { id: 9, type: 'expense' as const, color: null },
+    { id: 20, type: 'income' as const, color: null },
+  ];
+
+  test('쓰는 색을 가져오면 원래 주인을 먼저 비운다', () => {
+    expect(moveColor(rows, 3, 1)).toEqual([
+      { id: 1, color: null },
+      { id: 3, color: 1 },
+    ]);
+  });
+
+  test('자기 색을 다시 고르면 바꿀 것이 없다', () => {
+    expect(moveColor(rows, 1, 1)).toEqual([]);
+  });
+
+  test('색을 비우면 한 줄이다', () => {
+    expect(moveColor(rows, 1, null)).toEqual([{ id: 1, color: null }]);
+  });
+
+  test('빈 색은 한 줄이다', () => {
+    expect(moveColor(rows, 9, 2)).toEqual([{ id: 9, color: 2 }]);
+  });
+
+  test('수입 카테고리에 색을 주면 던진다', () => {
+    expect(() => moveColor(rows, 20, 2)).toThrow();
+  });
+});
+
+test('colorOwners는 숨긴 주인도 싣고 색 없는 줄은 뺀다', () => {
+  const owners = colorOwners([
+    { id: 1, name: '식비', hidden: false, color: 1 },
+    { id: 6, name: '생활', hidden: true, color: 6 },
+    { id: 9, name: '기타', hidden: false, color: null },
+  ]);
+  expect([...owners.keys()]).toEqual([1, 6]);
+  expect(owners.get(6)).toEqual({ id: 6, name: '생활', hidden: true });
+});
+
+describe('anchorLook', () => {
+  test('아이콘이 있으면 아이콘', () => {
+    expect(anchorLook({ name: '식비', color: 1, icon: 'utensils' })).toEqual({
+      color: 1,
+      glyph: { icon: 'utensils' },
+    });
+  });
+
+  test('아이콘이 없으면 이름 앞 이모지', () => {
+    expect(anchorLook({ name: '💰 개인 용돈', color: null, icon: null }).glyph).toEqual({
+      emoji: '💰',
+    });
+  });
+
+  test('이름이 이모지뿐이면 tag', () => {
+    expect(anchorLook({ name: '💰', color: null, icon: null }).glyph).toEqual({ icon: 'tag' });
+  });
+
+  test('아이콘과 이모지가 둘 다 있으면 아이콘', () => {
+    expect(anchorLook({ name: '💰 용돈', color: null, icon: 'wallet' }).glyph).toEqual({
+      icon: 'wallet',
+    });
+  });
+
+  test('목록에 없는 아이콘은 없는 것으로 본다', () => {
+    const bad = 'rocket' as never;
+    expect(anchorLook({ name: '💰 용돈', color: null, icon: bad }).glyph).toEqual({ emoji: '💰' });
+    expect(anchorLook({ name: '용돈', color: null, icon: bad }).glyph).toEqual({ icon: 'tag' });
+  });
 });

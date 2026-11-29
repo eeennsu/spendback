@@ -1,3 +1,5 @@
+import { leadingEmoji } from './entry';
+
 /** 지출 카테고리의 고정 색(슬롯 1~7)과 카테고리 아이콘. 색은 지출 카테고리 하나만 갖는다 */
 export const CATEGORY_COLORS = [1, 2, 3, 4, 5, 6, 7] as const;
 export type CategoryColor = (typeof CATEGORY_COLORS)[number];
@@ -78,4 +80,57 @@ export function defaultLook(c: {
   if (!Object.hasOwn(DEFAULT_LOOKS, c.type)) return NONE;
   const looks = DEFAULT_LOOKS[c.type];
   return Object.hasOwn(looks, c.name) ? looks[c.name] : NONE;
+}
+
+// DB의 color는 number | null이다. 1~7 밖의 값은 없는 색으로 본다
+const asColor = (n: number | null) => CATEGORY_COLORS.find(c => c === n) ?? null;
+
+type ColorRow = { id: number; type: 'expense' | 'income'; color: number | null };
+
+/**
+ * 카테고리에 색을 준다. 색은 하나만 가질 수 있어 원래 주인을 먼저 비우고 새 주인에 넣는다(고유 인덱스에 안 걸리는 순서).
+ * 이미 그 색이면 빈 배열이다. 수입 카테고리는 색을 갖지 않아 던진다
+ */
+export function moveColor(
+  rows: ColorRow[],
+  id: number,
+  color: CategoryColor | null,
+): { id: number; color: CategoryColor | null }[] {
+  const target = rows.find(r => r.id === id);
+  if (!target) throw new Error(`없는 카테고리: ${id}`);
+  if (color !== null && target.type === 'income')
+    throw new Error('수입 카테고리는 색을 갖지 않는다');
+  if (target.color === color) return [];
+  const prev = color === null ? undefined : rows.find(r => r.color === color && r.id !== id);
+  return [...(prev ? [{ id: prev.id, color: null }] : []), { id, color }];
+}
+
+/** 색 → 주인. 숨긴 카테고리도 색을 갖는다 */
+export function colorOwners(
+  rows: { id: number; name: string; hidden: boolean; color: number | null }[],
+): Map<CategoryColor, { id: number; name: string; hidden: boolean }> {
+  const owners = new Map<CategoryColor, { id: number; name: string; hidden: boolean }>();
+  for (const { id, name, hidden, color } of rows) {
+    const slot = asColor(color);
+    if (slot) owners.set(slot, { id, name, hidden });
+  }
+  return owners;
+}
+
+export type AnchorLook = {
+  color: CategoryColor | null;
+  glyph: { icon: CategoryIcon } | { emoji: string };
+};
+
+/** 아이콘 → 이름 앞 이모지 → tag 순으로 앵커를 고른다. 이름은 그대로 보인다. 목록에 없는 아이콘 문자열은 없는 것으로 본다 */
+export function anchorLook(c: {
+  name: string;
+  color: number | null;
+  icon: string | null;
+}): AnchorLook {
+  const icon = CATEGORY_ICONS.find(i => i === c.icon);
+  const color = asColor(c.color);
+  if (icon) return { color, glyph: { icon } };
+  const { emoji } = leadingEmoji(c.name);
+  return { color, glyph: emoji ? { emoji } : { icon: 'tag' } };
 }

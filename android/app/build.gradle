@@ -107,6 +107,20 @@ android {
     }
 }
 
+// llama.rn은 네이티브 라이브러리를 postinstall로 내려받고, JNI 래퍼(librnllama_jni)는 그 라이브러리가 있을 때만
+// 빌드한다. Git Bash에서 설치하면 그 tar가 실패해 라이브러리 없이도 빌드가 끝나고, 앱에서는 회고가 늘 "모델을 불러오지
+// 못해"로 떨어진다(2026-11-29 폰 릴리스 두 번). APK에 들어갈 라이브러리에 JNI 래퍼가 없으면 빌드를 멈춘다
+tasks.matching { it.name ==~ /merge.*NativeLibs/ }.configureEach { task ->
+    task.doLast {
+        if (task.outputs.files.asFileTree.matching { include "**/librnllama_jni.so" }.isEmpty()) {
+            def llama = new File(rootDir, "../node_modules/llama.rn").canonicalPath
+            throw new GradleException(
+                "APK에 librnllama_jni.so가 없다. PowerShell에서 실행한 뒤 다시 빌드: cd ${llama}; node ./install/download-native-artifacts.js; Remove-Item -Recurse android\\.cxx, android\\build"
+            )
+        }
+    }
+}
+
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")

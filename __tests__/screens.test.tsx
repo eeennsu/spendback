@@ -17,7 +17,7 @@ import {
 } from '../src/db/lists';
 import { budgets, categories, fixedCosts, transactions } from '../src/db/schema';
 import { type TransactionInput, addTransaction } from '../src/db/transactions';
-import { BudgetScreen } from '../src/screens/BudgetScreen';
+import { BudgetScreen, stackBudgetRow } from '../src/screens/BudgetScreen';
 import { CategoriesScreen } from '../src/screens/CategoriesScreen';
 import { EntrySheet } from '../src/screens/EntrySheet';
 import { FixedCostsScreen } from '../src/screens/FixedCostsScreen';
@@ -309,6 +309,20 @@ describe('홈', () => {
     );
     expect(mockNavigation.navigate).toHaveBeenCalledWith('Tagging');
     jest.setSystemTime(new Date('2026-09-24T12:00:00'));
+  });
+
+  test('이유·만족도 줄의 제목과 건수는 폭이 모자라면 줄을 바꿔 꺾쇠 자리를 넘지 않는다', async () => {
+    // 글자 200%에서 "89건"의 "건"이 꺾쇠와 겹쳤다(평가 2회차)
+    jest.setSystemTime(new Date('2026-10-05T12:00:00'));
+    try {
+      await addTransaction(db, expense({ date: '2026-10-02' }));
+      await mount(<HomeScreen />);
+
+      const count = await screen.findByText('1건');
+      expect(count.parent).toHaveStyle({ flexWrap: 'wrap' });
+    } finally {
+      jest.setSystemTime(new Date('2026-09-24T12:00:00'));
+    }
   });
 
   test('첫 실행에는 예산을 정하라는 안내와 동작이 있다', async () => {
@@ -875,6 +889,19 @@ describe('내역', () => {
     });
   });
 
+  test('차트에서 목록으로 돌아오면 목록을 새로 그려 끈적한 날짜 머리 위치를 새로 잰다', async () => {
+    // 같은 목록에서 stickyHeaderIndices만 []와 머리 목록 사이로 바꾸면 날짜 머리가 아래 줄 자리에 겹쳐
+    // 그려졌다(에뮬레이터 다크, 평가 2회차. 스크롤하면 풀린다)
+    await addTransaction(db, expense({ memo: '점심 순대국' }));
+    await mount(<HistoryScreen />);
+    const before = await screen.findByTestId('history-list');
+
+    await fireEvent.press(screen.getByRole('button', { name: '차트' }));
+    await fireEvent.press(screen.getByRole('button', { name: '목록' }));
+    expect(await screen.findByText('점심 순대국')).toBeOnTheScreen();
+    expect(screen.getByTestId('history-list')).not.toBe(before);
+  });
+
   test('필터 결과가 비면 검색 초기화를 보인다', async () => {
     await addTransaction(db, expense({ memo: '점심 순대국' }));
     useHistoryFilter
@@ -975,8 +1002,24 @@ async function restoreEmojiCategories() {
 }
 
 describe('예산', () => {
-  afterEach(() => {
-    Dimensions.set({ window: { ...Dimensions.get('window'), fontScale: 2 } });
+  // jest의 기본 창은 폭 750 · 글자 2배다
+  const jestWindow = Dimensions.get('window');
+  const setWindow = (width: number, fontScale: number) =>
+    Dimensions.set({ window: { ...jestWindow, width, fontScale } });
+  afterEach(() => Dimensions.set({ window: jestWindow }));
+
+  // 393dp(에뮬레이터 · S24 계열)는 130%까지 한 줄에 7자리가 들어가고, 360dp는 100%만 들어간다(평가 2회차)
+  test.each([
+    [393, 1, false],
+    [393, 1.15, false],
+    [393, 1.3, false],
+    [393, 2, true],
+    [360, 1, false],
+    [360, 1.15, true],
+    [360, 1.3, true],
+    [360, 2, true],
+  ])('폭 %sdp · 글자 %s배면 금액 칸을 이름 아래로 내리는가: %s', (width, fontScale, stacked) => {
+    expect(stackBudgetRow(width, fontScale)).toBe(stacked);
   });
 
   test('보이는 지출 카테고리의 금액 칸마다 앞에 앵커가 있다', async () => {
@@ -988,14 +1031,13 @@ describe('예산', () => {
   });
 
   // 앵커가 줄 폭을 가져가 글자 200%에서 "300,000"의 앞자리가 잘렸다(평가 1회차)
-  test('큰 글자(130% 이상)에서는 금액 칸을 이름 아래 줄로 내리고, 보통 글자에서는 한 줄이다', async () => {
+  test('금액 칸이 좁아지면 이름 아래 줄로 내리고, 넉넉하면 한 줄이다', async () => {
+    setWindow(393, 2);
     await mount(<BudgetScreen />);
     const [anchor] = await screen.findAllByTestId(ANCHOR, HIDDEN);
     expect(within(anchor.parent!).queryByText('원')).toBeNull();
 
-    await act(() => {
-      Dimensions.set({ window: { ...Dimensions.get('window'), fontScale: 1 } });
-    });
+    await act(() => setWindow(393, 1));
     const [inline] = screen.getAllByTestId(ANCHOR, HIDDEN);
     expect(within(inline.parent!).getByText('원')).toBeOnTheScreen();
   });

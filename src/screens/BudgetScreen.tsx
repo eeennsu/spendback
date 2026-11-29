@@ -40,6 +40,24 @@ export function BudgetScreen() {
   );
 }
 
+/** 한 줄 배치에서 금액 칸 말고 줄이 쓰는 폭(dp): 화면 여백 14×2 + 카드 안쪽 20×2 + 카드 테두리 2 + 앵커 28 + 이름 칸 96 + 간격 11×3 */
+const ROW_FIXED = 227;
+/** 글자 100%에서 7자리 금액 "1,000,000"의 폭(dp). 칸 글자 17에 고정폭 숫자 0.6em×7 + 쉼표 0.3em×2 */
+const AMOUNT_WIDTH = 82;
+/** 글자 100%에서 "원"(15)의 폭(dp). 한글 한 자는 1em 남짓이다 */
+const UNIT_WIDTH = 16;
+/** 금액 칸의 좌우 안쪽 여백 14×2와 테두리(dp) */
+const FIELD_PADDING = 32;
+
+/**
+ * 카테고리 금액 칸을 이름 아래 줄로 내릴지. 한 줄에 앵커 · 이름 · 칸 · "원"을 두면 남는 칸 폭에 7자리 금액이 들어가야 한다.
+ * 글자 크기 하나만 보면 좁은 폰(360dp)의 129%에서 잘린다(평가 2회차). 에뮬레이터(393dp) 130%에서 잰 칸 폭 148과 이 식의 145가 맞는다
+ */
+export function stackBudgetRow(width: number, fontScale: number) {
+  const field = width - ROW_FIXED - UNIT_WIDTH * fontScale;
+  return field < AMOUNT_WIDTH * fontScale + FIELD_PADDING;
+}
+
 function BudgetForm({
   month,
   current,
@@ -50,9 +68,8 @@ function BudgetForm({
   categories: CategoryRow[];
 }) {
   const navigation = useNavigation();
-  // 큰 글자(130% 이상)에서는 카테고리 금액 칸을 이름 아래 줄로 내린다. 한 줄에 앵커 · 이름(96) · 칸 · "원"을 두면 칸이
-  // 좁아져 200%에서 "300,000"의 앞자리가 잘렸다(평가 1회차). 130% 아래면 7자리("1,000,000")가 한 줄 칸에 들어간다
-  const stacked = useWindowDimensions().fontScale >= 1.3;
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = stackBudgetRow(width, fontScale);
   const [total, setTotal] = useState(current ? String(current.total) : '');
   const [perCategory, setPerCategory] = useState<Record<number, string>>(() =>
     Object.fromEntries((current?.categoryBudgets ?? []).map(c => [c.categoryId, String(c.amount)])),

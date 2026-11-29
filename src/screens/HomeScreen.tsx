@@ -160,8 +160,11 @@ export function HomeScreen() {
             >
               <Bubble name='pencil' tone='brand' className='bg-brand-subtle' />
               <Stack className='flex-1 gap-1'>
-                {/* 건수가 이 줄의 앵커다. 오른쪽 끝은 떠 있는 기록 버튼 자리라 제목 바로 옆에 둔다 */}
-                <Stack direction='row' align='center' className='gap-2'>
+                {/*
+                  건수가 이 줄의 앵커다. 오른쪽 끝은 떠 있는 기록 버튼 자리라 제목 바로 옆에 둔다.
+                  폭이 모자라면(글자 200%) 건수가 다음 줄로 내려가 꺾쇠 자리를 넘지 않는다
+                */}
+                <Stack direction='row' align='center' wrap className='gap-x-2'>
                   <Text>이유·만족도 고르기</Text>
                   <Text size='lg' className='tabular-nums'>{`${data.untagged}건`}</Text>
                 </Stack>

@@ -209,6 +209,10 @@ export function HistoryScreen() {
   return (
     <View className='flex-1 bg-canvas'>
       <FlatList
+        // 보기를 바꾸면 목록을 새로 그린다. 같은 목록에서 stickyHeaderIndices만 바꾸면 끈적한 날짜 머리가 옛 스크롤 값으로
+        // 아래 줄 자리에 겹쳐 그려졌다(에뮬레이터, 평가 2회차. 스크롤하면 풀린다)
+        key={view}
+        testID='history-list'
         ref={list}
         className='flex-1 bg-canvas'
         contentContainerClassName='px-4 pb-6 pt-1'

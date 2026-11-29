@@ -40,10 +40,11 @@ describe('Donut', () => {
     const tiny = Array.from({ length: 7 }, (_, i) => ({
       key: `t${i}`,
       label: `t${i}`,
-      amount: i === 0 ? 3 : 1,
+      amount: i === 0 ? 4 : 3,
       color: null,
     }));
-    const slices = [{ key: 'big', label: '큰', amount: 90, color: 1 as const }, ...tiny];
+    // 회색 조각은 3%부터 글자가 붙어 모두 3% 이상으로 잡는다(합 92라 3은 3.3%)
+    const slices = [{ key: 'big', label: '큰', amount: 70, color: 1 as const }, ...tiny];
     const percents = slices.map(slice => `${slice.amount}%`);
     await render(<Donut slices={slices} percents={percents} />);
     const { minX, minY, vbWidth, vbHeight } = find('donut').props;
@@ -81,20 +82,23 @@ describe('Donut', () => {
     expect(has('hatch-food')).toBe(false);
   });
 
-  test('색 없는 조각은 1~4%여도 %를 적고, 색이 있는 3% 조각은 적지 않는다', async () => {
+  test('색 없는 조각은 3%부터 %를 적고, 2% 밑과 색이 있는 3% 조각은 적지 않는다', async () => {
     await render(
       <Donut
         slices={[
-          { key: 'big', label: '큰', amount: 90, color: 1 },
+          { key: 'big', label: '큰', amount: 88, color: 1 },
           { key: 'gray', label: '회색', amount: 3, color: null },
+          { key: 'gray-small', label: '작은 회색', amount: 2, color: null },
           { key: 'tiny', label: '작은 색', amount: 3, color: 2 },
           { key: 'rest', label: '그 외 2개', amount: 4, color: null, rest: true },
         ]}
-        percents={['90%', '3%', '3%', '4%']}
+        percents={['88%', '3%', '2%', '3%', '4%']}
       />,
     );
     expect(has('label-big')).toBe(true);
     expect(has('label-gray')).toBe(true);
+    // 2% 회색 조각들이 이어지면 글자끼리 뭉쳤다(2026-11-29 폰)
+    expect(has('label-gray-small')).toBe(false);
     expect(has('label-tiny')).toBe(false);
     // 묶음은 크기 규칙을 그대로 따른다
     expect(has('label-rest')).toBe(false);

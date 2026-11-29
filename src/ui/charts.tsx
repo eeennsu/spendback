@@ -179,8 +179,9 @@ function placeLabels(
 ) {
   const placed: Array<{ i: number; x: number; y: number; w: number }> = [];
   slices.forEach((slice, i) => {
-    // 색 없는 카테고리 조각은 작아도 %를 적는다. 색으로 표의 줄을 이을 수 없다
-    if (!(fractions[i] >= 0.05 || (!slice.rest && slice.color === null))) return;
+    // 색 없는 카테고리 조각은 3%부터 %를 적는다. 색으로 표의 줄을 이을 수 없어서다. 3% 밑은 글자끼리 뭉쳐 표로 넘긴다(2026-11-29 사용자)
+    const gray = !slice.rest && slice.color === null;
+    if (!(fractions[i] >= 0.05 || (gray && fractions[i] >= 0.03))) return;
     const angle = -Math.PI / 2 + 2 * Math.PI * (starts[i] + fractions[i] / 2);
     const w = labelWidth(percents[i]);
     for (let k = 0; ; k++) {

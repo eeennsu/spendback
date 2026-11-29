@@ -180,3 +180,64 @@ test('0008이 이름을 바꾼 겹친 기본 카테고리는 비우고 먼저 �
   expect(look('식비')).toEqual({ color: 1, icon: 'utensils' });
   expect(look('식비 (100)')).toEqual({ color: null, icon: null });
 });
+
+test('최근 3개월 지출 상위 7개 지출 카테고리가 색을 다시 나눠 갖는다(0010)', () => {
+  const db = new DatabaseSync(':memory:');
+  const all = Object.values(migrations.migrations);
+  for (const sql of all.slice(0, 10)) db.exec(sql);
+  const add = (name: string, hidden = 0) =>
+    Number(
+      db
+        .prepare(
+          "INSERT INTO categories (type, name, sort_order, hidden) VALUES ('expense', ?, 50, ?)",
+        )
+        .run(name, hidden).lastInsertRowid,
+    );
+  const idOf = (name: string) =>
+    Number((db.prepare('SELECT id FROM categories WHERE name = ?').get(name) as { id: number }).id);
+  const spend = (
+    categoryId: number,
+    amount: number,
+    when = "date('now', 'localtime')",
+    type = 'expense',
+  ) =>
+    db.exec(
+      `INSERT INTO transactions (type, amount, date, category_id, created_at, updated_at) VALUES ('${type}', ${amount}, ${when}, ${categoryId}, 0, 0)`,
+    );
+  // 편한가계부에서 옮겨 온 카테고리 8개(하나는 숨김), 순위는 금액 순
+  const moved = ['데이트', '친구', '개인 용돈', '회사 식비', '구독', '선물', '병원', '미용'];
+  moved.forEach((name, i) => spend(add(name, name === '선물' ? 1 : 0), 1000 - i * 100));
+  // 시드 식비(색 1)는 3위 금액이라 상위 7개에 들어 색을 그대로 둔다
+  spend(idOf('식비'), 850);
+  // 3개월보다 오래된 지출과 수입 거래는 순위에 들지 않는다
+  spend(idOf('교통'), 99999, "date('now', 'localtime', '-4 months')");
+  spend(idOf('급여'), 99999, "date('now', 'localtime')", 'income');
+  db.exec(all[10]);
+  const color = (name: string) =>
+    (
+      db.prepare('SELECT color FROM categories WHERE name = ?').get(name) as {
+        color: number | null;
+      }
+    ).color;
+  expect(color('식비')).toBe(1);
+  // 색이 없던 것은 남는 색 2~7을 순위대로 받는다. 숨긴 카테고리도 받는다
+  expect(['데이트', '친구', '개인 용돈', '회사 식비', '구독', '선물'].map(color)).toEqual([
+    2, 3, 4, 5, 6, 7,
+  ]);
+  expect(color('병원')).toBeNull();
+  expect(color('미용')).toBeNull();
+  expect(color('교통')).toBeNull();
+  expect(color('카페·간식')).toBeNull();
+  expect(color('급여')).toBeNull();
+  const temp = db.prepare("SELECT name FROM sqlite_temp_master WHERE type = 'table'").all();
+  expect(temp).toEqual([]);
+});
+
+test('최근 3개월에 지출이 없으면 0009의 색을 그대로 둔다(0010)', () => {
+  const db = new DatabaseSync(':memory:');
+  const all = Object.values(migrations.migrations);
+  for (const sql of all.slice(0, 10)) db.exec(sql);
+  const before = db.prepare('SELECT id, color FROM categories ORDER BY id').all();
+  db.exec(all[10]);
+  expect(db.prepare('SELECT id, color FROM categories ORDER BY id').all()).toEqual(before);
+});

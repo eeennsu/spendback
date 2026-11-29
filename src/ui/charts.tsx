@@ -87,7 +87,15 @@ export function Swatch({
         />
         {/* 옅은 회색 견본도 카드 바탕에서 보이게 테두리를 긋는다(5차 028) */}
         {!shown && (
-          <Ring className='stroke-border' cx={6} cy={6} r={5.5} fill='none' strokeWidth={1} />
+          <Ring
+            testID={testID && `${testID}-border`}
+            className='stroke-border'
+            cx={6}
+            cy={6}
+            r={5.5}
+            fill='none'
+            strokeWidth={1}
+          />
         )}
       </Svg>
     </View>

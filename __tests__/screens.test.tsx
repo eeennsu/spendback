@@ -1,12 +1,18 @@
 import { usePreventRemove } from '@react-navigation/native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { type ReactElement, type ReactNode, useState } from 'react';
 
 import { registerGlobalCss } from '../jest/css';
 import { db } from '../src/db';
 import { setBudget } from '../src/db/budgets';
-import { addFixedCost, addInstallment, renameCategory } from '../src/db/lists';
+import {
+  addCategory,
+  addFixedCost,
+  addInstallment,
+  renameCategory,
+  setCategoryHidden,
+} from '../src/db/lists';
 import { budgets, categories, fixedCosts, transactions } from '../src/db/schema';
 import { type TransactionInput, addTransaction } from '../src/db/transactions';
 import { CategoriesScreen } from '../src/screens/CategoriesScreen';
@@ -677,6 +683,8 @@ describe('내역', () => {
     const ORANGE = '#eb6834';
     const BLUE = '#257de0';
     const SURFACE = '#ffffff';
+    const BORDER = '#e5e7eb';
+    const HIDDEN = { includeHiddenElements: true };
     const idOf = async (type: 'expense' | 'income', name: string) =>
       (await db.select().from(categories)).find(c => c.type === type && c.name === name)!.id;
     // 차트는 스크린 리더에서 숨겨 두어 숨긴 요소까지 찾는다
@@ -719,8 +727,16 @@ describe('내역', () => {
         expect(ringOf(`swatch-category-${id}`).strokeOpacity).toBe(0.45);
         expect(stroke(`gap-category-${id}`)).toBe(SURFACE);
       }
-      // 회색 조각은 견본에 테두리 고리가 하나 더 있다
-      expect(stroke(`slice-category-${leisure}`)).not.toBe(ORANGE);
+      // 회색 견본에는 stroke-border 고리가 하나 더 있고, 색 견본에는 없다
+      expect(screen.getByTestId(`swatch-category-${leisure}-border`, HIDDEN)).toBeTruthy();
+      expect(stroke(`swatch-category-${leisure}-border`)).toBe(BORDER);
+    });
+
+    test('색 견본에는 테두리 고리가 없다', async () => {
+      const food = await idOf('expense', '식비');
+      await addTransaction(db, expense({ categoryId: food, amount: 8000 }));
+      await chart();
+      expect(screen.queryByTestId(`swatch-category-${food}-border`, HIDDEN)).toBeNull();
     });
 
     test('수입 도넛은 수입 카테고리의 정렬 순서대로 슬롯 1·2를 준다', async () => {
@@ -734,6 +750,57 @@ describe('내역', () => {
       await chart();
       expect(stroke(`swatch-category-${salary}`)).toBe(ORANGE);
       expect(stroke(`swatch-category-${side}`)).toBe(BLUE);
+    });
+
+    const incomeChart = async () => {
+      useHistoryFilter
+        .getState()
+        .apply({ period: 'month', type: 'income', categoryIds: [], reasonTagIds: [] });
+      await chart();
+    };
+
+    test('숨긴 수입 카테고리도 순서에 세어 다른 색이 바뀌지 않는다', async () => {
+      const salary = await idOf('income', '급여');
+      const side = await idOf('income', '부수입');
+      await addTransaction(db, expense({ type: 'income', categoryId: side, amount: 5000 }));
+      await setCategoryHidden(db, salary, true);
+      try {
+        await incomeChart();
+        expect(stroke(`swatch-category-${side}`)).toBe(BLUE);
+      } finally {
+        await setCategoryHidden(db, salary, false);
+      }
+    });
+
+    test('여덟 번째 수입 카테고리부터는 회색이다', async () => {
+      const known = new Set((await db.select().from(categories)).map(c => c.id));
+      for (let i = 0; i < 5; i++) await addCategory(db, 'income', `수입 ${i}`);
+      const income = (await db.select().from(categories))
+        .filter(c => c.type === 'income')
+        .sort((a, b) => a.sortOrder - b.sortOrder);
+      try {
+        expect(income).toHaveLength(8);
+        await addTransaction(
+          db,
+          expense({ type: 'income', categoryId: income[6].id, amount: 9000 }),
+        );
+        await addTransaction(
+          db,
+          expense({ type: 'income', categoryId: income[7].id, amount: 1000 }),
+        );
+        await incomeChart();
+        // 일곱 번째는 슬롯 7(갈색), 여덟 번째는 색이 없다
+        expect(stroke(`swatch-category-${income[6].id}`)).toBe('#a0714f');
+        expect(ringOf(`swatch-category-${income[7].id}`).strokeOpacity).toBe(0.45);
+      } finally {
+        await db.delete(transactions);
+        await db.delete(categories).where(
+          inArray(
+            categories.id,
+            income.map(c => c.id).filter(id => !known.has(id)),
+          ),
+        );
+      }
     });
   });
 

@@ -38,7 +38,7 @@ function OutlineBar(props: React.ComponentProps<typeof Rect> & { className: stri
 }
 
 /**
- * 조각 색. 큰 순서로 brand · 주황 · 청록 · 노랑 · 분홍 · 보라 · 하늘 · 갈색(global.css의 차트 색)이고, 그 뒤와 회고의
+ * 조각 색. 큰 순서로 brand · 주황 · 파랑 · 노랑 · 분홍 · 보라 · 하늘 · 갈색(global.css의 차트 색)이고, 그 뒤와 회고의
  * "그 외 N개"는 옅은 회색이다. 처음에는 가장 큰 조각만 brand이고 나머지를 회색 단계로 두었는데, 3번째부터 서로
  * 구분되지 않았다(2026-10-05 사용자). Tailwind는 글자 그대로 있는 클래스만 만들어 표로 둔다
  */

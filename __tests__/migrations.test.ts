@@ -131,6 +131,9 @@ test('기본 카테고리의 색과 아이콘은 defaultLook과 같다(0009)', (
   const db = migrated();
   const rows = db.prepare('SELECT type, name, is_default, color, icon FROM categories').all();
   expect(rows).toHaveLength(14);
+  // 시드 이름 오타는 SQL과 defaultLook이 같이 틀려도 위 비교로는 안 잡히므로 개수도 본다
+  expect(rows.filter(r => r.color !== null)).toHaveLength(7);
+  expect(rows.filter(r => r.icon !== null)).toHaveLength(14);
   for (const row of rows) {
     const { color, icon } = defaultLook({
       type: row.type as 'expense' | 'income',
@@ -161,4 +164,19 @@ test('같은 색을 두 카테고리에 넣을 수 없다(0009)', () => {
   expect(() => db.exec("UPDATE categories SET color = 1 WHERE name = '배달'")).toThrow(
     /UNIQUE constraint failed/,
   );
+});
+
+test('0008이 이름을 바꾼 겹친 기본 카테고리는 비우고 먼저 만든 것만 채운다(0009)', () => {
+  const db = new DatabaseSync(':memory:');
+  const all = Object.values(migrations.migrations);
+  for (const sql of all.slice(0, 8)) db.exec(sql);
+  db.exec(
+    "INSERT INTO categories (id, type, name, sort_order, is_default) VALUES (100, 'expense', '식비', 99, 1)",
+  );
+  db.exec(all[8]);
+  db.exec(all[9]);
+  const look = (name: string) =>
+    db.prepare('SELECT color, icon FROM categories WHERE name = ?').get(name);
+  expect(look('식비')).toEqual({ color: 1, icon: 'utensils' });
+  expect(look('식비 (100)')).toEqual({ color: null, icon: null });
 });

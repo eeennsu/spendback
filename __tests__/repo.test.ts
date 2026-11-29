@@ -415,11 +415,24 @@ describe('백업', () => {
     const look = (name: string) => read.categories.find(c => c.name === name);
     expect(look('밥')).toMatchObject({ color: null, icon: null });
     expect(look('생활')).toMatchObject({ color: 6, icon: 'shopping-basket' });
-    // 식비를 되살려 겹친 이름은 id가 작은 하나만 채운다
+    // 생활을 복제해 이름이 겹치면 id가 작은 하나만 채우고 큰 쪽(900)은 비운다
     const living = v3.categories.find(c => c.name === '생활');
     const dup = { ...v3, categories: [...v3.categories, { ...living, id: 900, sortOrder: 900 }] };
     const dupRead = parseBackup(JSON.stringify(dup));
     expect(dupRead.categories.filter(c => c.color === 6)).toHaveLength(1);
+    expect(dupRead.categories.find(c => c.id === 900)).toMatchObject({ color: null, icon: null });
+  });
+
+  test('버전 3 파일의 카테고리 원소가 깨졌으면 BackupError로 받지 않는다', async () => {
+    const backup = await exportBackup(await filled());
+    const broken = { ...backup, version: 3, categories: [null, ...backup.categories] };
+    expect(() => parseBackup(JSON.stringify(broken))).toThrow(BackupError);
+    const badType = {
+      ...backup,
+      version: 3,
+      categories: backup.categories.map(c => ({ ...c, type: 'oops' })),
+    };
+    expect(() => parseBackup(JSON.stringify(badType))).toThrow(BackupError);
   });
 
   test('버전 4의 겹친 색, 수입 카테고리의 색, 모르는 아이콘은 받지 않는다', async () => {

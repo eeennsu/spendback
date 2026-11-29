@@ -75,5 +75,7 @@ export function defaultLook(c: {
   isDefault: boolean;
 }): Look {
   if (!c.isDefault) return NONE;
-  return Object.hasOwn(DEFAULT_LOOKS[c.type], c.name) ? DEFAULT_LOOKS[c.type][c.name] : NONE;
+  if (!Object.hasOwn(DEFAULT_LOOKS, c.type)) return NONE;
+  const looks = DEFAULT_LOOKS[c.type];
+  return Object.hasOwn(looks, c.name) ? looks[c.name] : NONE;
 }

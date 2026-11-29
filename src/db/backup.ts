@@ -209,20 +209,17 @@ const fill = (value: unknown, defaults: object) =>
  */
 function fillLook(value: unknown) {
   if (!Array.isArray(value)) return value;
-  const first = new Map<string, number>();
-  for (const c of value as { id: number; type: 'expense' | 'income'; name: string }[]) {
-    const key = `${c.type}
+  type Row = { id: number; type: 'expense' | 'income'; name: string; isDefault: boolean };
+  // 객체가 아닌 원소는 그대로 둬 스키마가 거부하게 한다
+  const isRow = (c: unknown): c is Row => typeof c === 'object' && c !== null;
+  const key = (c: Row) => `${c.type}
 ${c.name}`;
-    first.set(key, Math.min(first.get(key) ?? c.id, c.id));
-  }
-  return value.map(
-    (c: { id: number; type: 'expense' | 'income'; name: string; isDefault: boolean }) => ({
-      ...c,
-      ...(first.get(`${c.type}
-${c.name}`) === c.id
-        ? defaultLook(c)
-        : { color: null, icon: null }),
-    }),
+  const first = new Map<string, number>();
+  for (const c of value.filter(isRow)) first.set(key(c), Math.min(first.get(key(c)) ?? c.id, c.id));
+  return value.map(c =>
+    isRow(c)
+      ? { ...c, ...(first.get(key(c)) === c.id ? defaultLook(c) : { color: null, icon: null }) }
+      : c,
   );
 }
 

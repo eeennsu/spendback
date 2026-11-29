@@ -33,7 +33,6 @@ export function TaggingScreen() {
   if (!rows || !lists) return <View className='flex-1 bg-canvas' />;
 
   const category = (id: number) => lists.names.categories.get(id) ?? '카테고리';
-  const glyphs = rows.some(r => leadingEmoji(category(r.categoryId)).emoji !== undefined);
   const toggle = (id: number) => {
     const next = new Set(selected);
     if (!next.delete(id)) next.add(id);
@@ -114,8 +113,7 @@ export function TaggingScreen() {
               checked={selected.has(item.id)}
               label={`${title}, ${meta}, ${formatWon(item.amount)}`}
               onPress={() => toggle(item.id)}
-              glyphs={glyphs}
-              emoji={name.emoji}
+              look={lists.looks.get(item.categoryId)}
               title={title}
               amount={formatWon(item.amount)}
               meta={meta}

@@ -3,7 +3,9 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
 import { registerGlobalCss, setColorScheme } from '../jest/css';
+import { CATEGORY_COLORS } from '../src/domain/categoryLook';
 import { Meter } from '../src/ui/Meter';
+import { CategoryAnchor } from '../src/ui/categoryAnchor';
 
 /**
  * DS base 색과 앱 컴포넌트(docs/DESIGN.md 2·5장). 화면은 screens.test.tsx가 본다.
@@ -34,6 +36,11 @@ describe('DS base 색', () => {
   test('brand는 다크에서도 같은 청록이다', async () => {
     await mount(<Box className='bg-brand'>{null}</Box>, 'dark');
     expect(rootStyle()).toMatchObject({ backgroundColor: BRAND });
+  });
+
+  test('차트 색은 다크에서 다크 값이다(앱 색 토큰은 @theme inline, DS README "앱이 더하는 색 토큰")', async () => {
+    await mount(<Box className='bg-chart-2'>{null}</Box>, 'dark');
+    expect(rootStyle()).toMatchObject({ backgroundColor: '#d95926' });
   });
 
   test('danger는 DS base 빨강이다', async () => {
@@ -130,5 +137,58 @@ describe('Meter', () => {
     const [fill] = screen.getByRole('progressbar').children;
     if (typeof fill === 'string') throw new Error('막대가 없다');
     expect(fill).toHaveStyle({ backgroundColor: '#4cc3a5' });
+  });
+});
+
+/** WCAG 2.1 상대 휘도 대비(DS tokens 대비 테스트와 같은 환산, docs/DESIGN.md 2장) */
+function contrast(a: string, b: string) {
+  const luminance = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map(i => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+describe('카테고리 앵커 대비(비텍스트 3:1)', () => {
+  /** 그려진 앵커의 바탕과 아이콘 선 색 */
+  function anchorColors() {
+    const anchor = screen.getByTestId('category-anchor', { includeHiddenElements: true });
+    const bg = (anchor.props.style as { backgroundColor?: string } | undefined)?.backgroundColor;
+    const stroke = JSON.stringify(screen.toJSON()).match(/"stroke":"(#[0-9a-f]{6})"/)?.[1];
+    if (!bg || !stroke) throw new Error(`색을 읽지 못했다: ${bg} · ${stroke}`);
+    return { bg, stroke };
+  }
+
+  test.each(
+    CATEGORY_COLORS.flatMap(color =>
+      (['light', 'dark'] as const).map(scheme => [color, scheme] as const),
+    ),
+  )('슬롯 %s의 아이콘은 옅은 바탕과 %s에서 3:1 이상이다', async (color, scheme) => {
+    await mount(<CategoryAnchor look={{ color, glyph: { icon: 'tag' } }} />, scheme);
+    const { bg, stroke } = anchorColors();
+    expect(contrast(stroke, bg)).toBeGreaterThanOrEqual(3);
+  });
+
+  test.each(['light', 'dark'] as const)(
+    '색 없는 앵커의 fg-muted 아이콘은 surface-muted 바탕과 %s에서 3:1 이상이다',
+    async scheme => {
+      await mount(<CategoryAnchor look={{ color: null, glyph: { icon: 'tag' } }} />, scheme);
+      const { bg, stroke } = anchorColors();
+      expect(bg).toBe(scheme === 'light' ? SURFACE_MUTED : '#27272a');
+      expect(contrast(stroke, bg)).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  test('다크의 옅은 바탕은 라이트와 다른 값이다(@theme inline이 다크 블록을 따라간다)', async () => {
+    await mount(<CategoryAnchor look={{ color: 1, glyph: { icon: 'tag' } }} />, 'light');
+    const light = anchorColors();
+    await mount(<CategoryAnchor look={{ color: 1, glyph: { icon: 'tag' } }} />, 'dark');
+    const dark = anchorColors();
+    expect(dark.bg).not.toBe(light.bg);
+    expect(dark.stroke).not.toBe(light.stroke);
   });
 });

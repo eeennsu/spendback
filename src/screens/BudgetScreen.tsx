@@ -6,10 +6,12 @@ import { ScrollView, View } from 'react-native-css/components';
 import { type BudgetRow, allBudgets, setBudget } from '../db/budgets';
 import type { CategoryRow } from '../db/lists';
 import { budgetForMonth } from '../domain/budget';
+import { anchorLook } from '../domain/categoryLook';
 import { amountText, editAmount } from '../domain/entry';
 import { formatWon } from '../domain/format';
 import { mutate, useQuery, useToday } from '../state/data';
 import { useLists } from '../state/lists';
+import { CategoryAnchor } from '../ui/categoryAnchor';
 import { FormFrame } from '../ui/keyboard';
 import { Prose } from '../ui/prose';
 
@@ -115,6 +117,7 @@ function BudgetForm({
             const value = perCategory[category.id] ?? '';
             return (
               <Stack key={category.id} direction='row' align='center' className='gap-3'>
+                <CategoryAnchor look={anchorLook(category)} />
                 <Stack className='w-24'>
                   <Label htmlFor={`category-${category.id}`}>{category.name}</Label>
                   {category.hidden && (

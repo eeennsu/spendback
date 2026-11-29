@@ -12,9 +12,11 @@ import {
   addInstallment,
   renameCategory,
   setCategoryHidden,
+  setCategoryIcon,
 } from '../src/db/lists';
 import { budgets, categories, fixedCosts, transactions } from '../src/db/schema';
 import { type TransactionInput, addTransaction } from '../src/db/transactions';
+import { BudgetScreen } from '../src/screens/BudgetScreen';
 import { CategoriesScreen } from '../src/screens/CategoriesScreen';
 import { EntrySheet } from '../src/screens/EntrySheet';
 import { FixedCostsScreen } from '../src/screens/FixedCostsScreen';
@@ -64,6 +66,10 @@ const BRAND_HOVER = '#0c5e4e';
 /** 글자 빨강은 채움 빨강과 다른 변수다 — 회색 canvas 위에서도 4.5:1(DS 스펙 R26 fg.danger) */
 const FG_DANGER = '#c10007';
 const FG_WARNING = '#973c00';
+
+// 줄 앞 앵커는 스크린 리더에서 숨겨 두어 숨긴 요소까지 찾는다
+const HIDDEN = { includeHiddenElements: true };
+const ANCHOR = 'category-anchor';
 
 const expense = (overrides: Partial<TransactionInput>): TransactionInput => ({
   type: 'expense',
@@ -127,18 +133,45 @@ async function fixedItem() {
 }
 
 describe('홈', () => {
-  test('최근 지출 줄은 내역과 같이 이모지를 왼쪽 칸에 떼고 제목과 금액을 한 줄에 둔다', async () => {
+  test('최근 지출 줄은 내역과 같이 아이콘 없는 카테고리의 이모지를 앵커로 떼고 제목과 금액을 한 줄에 둔다', async () => {
     await renameCategory(db, 2, '💰 개인 용돈');
+    await setCategoryIcon(db, 2, null);
     try {
       await addTransaction(db, expense({ memo: '햄버거', categoryId: 2 }));
       await mount(<HomeScreen />);
 
       const row = await screen.findByRole('button', { name: '햄버거, 개인 용돈 · 오늘, 9,500원' });
-      expect(within(row).getByText('💰')).toBeOnTheScreen();
+      expect(within(within(row).getByTestId(ANCHOR, HIDDEN)).getByText('💰', HIDDEN)).toBeTruthy();
       expect(within(row).getByText('개인 용돈 · 오늘')).toBeOnTheScreen();
     } finally {
       await renameCategory(db, 2, '카페·간식');
+      await setCategoryIcon(db, 2, 'coffee');
     }
+  });
+
+  test('카테고리 예산과 최근 지출 줄 앞에 앵커가 있고, 할 일 줄 앞은 같은 둥근 사각이다', async () => {
+    await setBudget(db, '2026-09', 1200000, [{ categoryId: 1, amount: 100000 }]);
+    await fixedItem();
+    await addTransaction(db, expense({ amount: 90000, memo: '점심 순대국' }));
+    await mount(<HomeScreen />);
+
+    const recent = await screen.findByRole('button', {
+      name: '점심 순대국, 식비 · 오늘, 90,000원',
+    });
+    expect(within(recent).getByTestId(ANCHOR, HIDDEN)).toBeTruthy();
+    // 카테고리 예산 한 줄 + 최근 지출 한 줄
+    expect(screen.getAllByTestId(ANCHOR, HIDDEN)).toHaveLength(2);
+    // 고정비 줄의 앵커는 원이 아니라 카테고리 앵커와 같은 둥근 사각이다
+    const fixed = screen.getByRole('button', { name: /^휴대폰 요금 기록/ });
+    expect(within(fixed).getByTestId('todo-anchor', HIDDEN)).toHaveStyle({
+      width: 28,
+      height: 28,
+      borderRadius: 12,
+    });
+    // 예산 막대는 카테고리 색이 아니라 상태색이다(90%부터 warning)
+    const [fill] = screen.getByRole('progressbar', { name: '식비 예산 사용률' }).children;
+    if (typeof fill === 'string') throw new Error('막대가 없다');
+    expect(fill).toHaveStyle({ backgroundColor: FG_WARNING });
   });
 
   test('남은 예산, 미기록 고정비, 초과한 카테고리, 최근 지출, 기록 버튼을 보여 준다', async () => {
@@ -336,6 +369,14 @@ describe('이유·만족도 고르기', () => {
     expect(screen.getByText('1건에 적용했어요')).toBeOnTheScreen();
   });
 
+  test('줄마다 체크박스 다음에 카테고리 앵커가 있다', async () => {
+    await addTransaction(db, expense({ date: '2026-10-02', memo: '커피' }));
+    await mount(<TaggingScreen />);
+
+    const row = await screen.findByRole('checkbox', { name: /^커피/ });
+    expect(within(row).getByTestId(ANCHOR, HIDDEN)).toBeTruthy();
+  });
+
   test('고를 지출이 없으면 빈 상태다', async () => {
     await addTransaction(
       db,
@@ -418,6 +459,13 @@ describe('입력 시트', () => {
       { type: 'expense', amount: 9500, categoryId: 1, date: '2026-09-24', paymentMethod: null },
     ]);
     expect(mockNavigation.goBack).toHaveBeenCalled();
+  });
+
+  test('카테고리 칩에는 앵커가 없다', async () => {
+    await mount(entry());
+
+    expect(await screen.findByRole('button', { name: '식비' })).toBeOnTheScreen();
+    expect(screen.queryAllByTestId(ANCHOR, HIDDEN)).toHaveLength(0);
   });
 
   test('메모는 접힘 밖에 있고, 추가 정보는 접혀 있다가 펼치면 보이며, 결제수단은 없다', async () => {
@@ -629,8 +677,9 @@ describe('내역', () => {
     expect(await screen.findByLabelText('9월 지출 9,500원')).toBeOnTheScreen();
   });
 
-  test('줄은 카테고리 이모지를 왼쪽 칸에 떼어 두고, 결제수단은 카드가 아닐 때만 쓴다', async () => {
+  test('줄은 카테고리 앵커를 왼쪽에 두고(아이콘이 없으면 이모지), 결제수단은 카드가 아닐 때만 쓴다', async () => {
     await renameCategory(db, 2, '💰 개인 용돈');
+    await setCategoryIcon(db, 2, null);
     try {
       await addTransaction(db, expense({ memo: '햄버거', categoryId: 2, paymentMethod: 'card' }));
       await addTransaction(db, expense({ memo: '붕어빵', amount: 3000, paymentMethod: 'cash' }));
@@ -638,17 +687,23 @@ describe('내역', () => {
       await mount(<HistoryScreen />);
 
       const burger = await screen.findByRole('button', { name: '햄버거, 개인 용돈, 지출 9,500원' });
-      expect(within(burger).getByText('💰')).toBeOnTheScreen();
+      expect(
+        within(within(burger).getByTestId(ANCHOR, HIDDEN)).getByText('💰', HIDDEN),
+      ).toBeTruthy();
       expect(within(burger).getByText('개인 용돈')).toBeOnTheScreen();
       expect(within(burger).queryByText(/카드/)).toBeNull();
       // 메모가 카테고리 이름과 같으면 아랫줄에 되풀이하지 않는다
       expect(screen.getByRole('button', { name: '개인 용돈, 지출 50,000원' })).toBeOnTheScreen();
       const bread = screen.getByRole('button', { name: '붕어빵, 식비 · 현금, 지출 3,000원' });
       expect(within(bread).getByText('식비 · 현금')).toBeOnTheScreen();
+      // 아이콘이 있는 카테고리는 아이콘 앵커다
+      const breadAnchor = within(bread).getByTestId(ANCHOR, HIDDEN);
+      expect(within(breadAnchor).queryByText(/./, HIDDEN)).toBeNull();
       // 날짜 머리는 날짜와 합계를 양 끝에 두고 한 줄로 읽힌다
       expect(screen.getByRole('header', { name: '9월 24일 목요일 · 62,500원' })).toBeOnTheScreen();
     } finally {
       await renameCategory(db, 2, '카페·간식');
+      await setCategoryIcon(db, 2, 'coffee');
     }
   });
 
@@ -859,5 +914,23 @@ describe('카테고리', () => {
       await act(() => screen.unmount());
       await mutate(d => d.update(categories).set({ hidden: false }));
     }
+  });
+
+  test('지출 카테고리 줄마다 앵커가 있다(숨긴 것도)', async () => {
+    const rows = await db.select().from(categories).where(eq(categories.type, 'expense'));
+    await mount(<CategoriesScreen />);
+
+    expect(await screen.findByLabelText('식비 이름 바꾸기')).toBeOnTheScreen();
+    expect(screen.getAllByTestId(ANCHOR, HIDDEN)).toHaveLength(rows.length);
+  });
+});
+
+describe('예산', () => {
+  test('보이는 지출 카테고리의 금액 칸마다 앞에 앵커가 있다', async () => {
+    const rows = await db.select().from(categories).where(eq(categories.type, 'expense'));
+    await mount(<BudgetScreen />);
+
+    expect(await screen.findByLabelText('식비')).toBeOnTheScreen();
+    expect(screen.getAllByTestId(ANCHOR, HIDDEN)).toHaveLength(rows.filter(r => !r.hidden).length);
   });
 });

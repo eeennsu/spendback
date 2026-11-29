@@ -10,7 +10,12 @@ import {
   firstRecordDate,
   lastRecordDate,
 } from '../db/transactions';
-import { CATEGORY_COLORS, type CategoryColor, asColor } from '../domain/categoryLook';
+import {
+  type AnchorLook,
+  CATEGORY_COLORS,
+  type CategoryColor,
+  asColor,
+} from '../domain/categoryLook';
 import { addMonths } from '../domain/date';
 import {
   categoryShares,
@@ -145,8 +150,6 @@ export function HistoryScreen() {
       CATEGORY_COLORS[lists.categories.filter(c => c.type === 'income').indexOf(found)] ?? null
     );
   };
-  // 이모지가 있는 카테고리가 하나라도 보이면 모든 줄에 같은 폭의 이모지 칸을 둬 글자의 왼쪽 끝을 맞춘다
-  const glyphs = data.rows.some(r => leadingEmoji(category(r.categoryId)).emoji !== undefined);
   const conditions = [
     filter.text?.trim() ? `"${filter.text.trim()}"` : undefined,
     filter.type === 'expense' ? '지출만' : filter.type === 'income' ? '수입만' : undefined,
@@ -271,7 +274,7 @@ export function HistoryScreen() {
           <HistoryItem
             entry={item}
             category={category}
-            glyphs={glyphs}
+            lookOf={id => lists.looks.get(id)}
             onPress={id => navigation.navigate('Entry', { transactionId: id })}
           />
         )}
@@ -438,12 +441,12 @@ function CategoryShare({
 function HistoryItem({
   entry,
   category,
-  glyphs,
+  lookOf,
   onPress,
 }: {
   entry: Entry;
   category: (id: number) => string;
-  glyphs: boolean;
+  lookOf: (id: number) => AnchorLook | undefined;
   onPress: (id: number) => void;
 }) {
   const item = entry.tx;
@@ -493,8 +496,7 @@ function HistoryItem({
         .filter(Boolean)
         .join(', ')}
       onPress={() => onPress(item.id)}
-      glyphs={glyphs}
-      emoji={name.emoji}
+      look={lookOf(item.categoryId)}
       title={title}
       amount={income ? `+${formatWon(item.amount)}` : formatWon(item.amount)}
       income={income}

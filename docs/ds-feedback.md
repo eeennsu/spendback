@@ -12,3 +12,5 @@
 - 2026-11-29 · 앱 전체 · 메인 색 재선언이 Android가 그리는 강조색(스위치 · 커서 · AlertDialog · 날짜 대화상자)과 첫 프레임 창 배경에 닿지 않는다. 앱이 `colors.xml`에 값을 옮겨 적어야 하는데 README에는 JS 토큰 객체(알려진 동작 11)만 적혀 있다. 다크는 채움 brand가 어두운 대화상자 위에서 흐려 fg-brand 값을 따로 골라야 했다 · design-flow
 - 2026-11-29 · 내역 · 회고 상세 · DS에 범주형(차트) 색 축이 없어 앱이 `chart-2`~`chart-8`을 새 토큰으로 두었다. "색 없음" 견본 규칙도 없다 · design-flow 평가
 - 2026-11-29 · 내역 · 회고 상세 · 다크에서 `border`가 카드 바탕과 거의 같아 회색 차트 견본의 테두리가 보이지 않는다 · design-flow 평가
+- 2026-11-29 · 줄 앞 앵커 · DS 0.7.0 `Icon`의 `className`에 앱 색(`text-chart-2`)을 주면 tone 클래스(`text-fg`, `text-fg-muted`)와 함께 병합돼 알파벳 순서로 앱 색이 진다(jest 렌더에서 svg stroke가 tone 색). README는 Icon의 색 클래스가 svg 색으로 간다고만 적는다. 앱은 important(`text-chart-2-ink!`)로 이겼다. tone이 앱 색 토큰을 받거나, 앱 색을 주면 tone 클래스를 빼는 통로가 필요하다 · Task 5
+- 2026-11-29 · 줄 앞 앵커 · `Icon variant="soft"`가 원(`rounded-full`)뿐이고 채움이 tone의 subtle 색뿐이다. 둥근 사각 앵커와 앱 색 바탕(`bg-chart-N-subtle`)은 앱이 View로 감싸 만들었다(`src/ui/categoryAnchor.tsx`) · Task 5

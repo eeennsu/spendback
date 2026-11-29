@@ -4,6 +4,8 @@ import type { ReactElement, ReactNode } from 'react';
 import { Pressable, Text as RNText, ScrollView, View } from 'react-native-css/components';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { AnchorLook } from '../domain/categoryLook';
+import { CategoryAnchor } from './categoryAnchor';
 import { Prose } from './prose';
 
 /**
@@ -124,17 +126,16 @@ export function Row({
 
 /**
  * 돈 한 줄(내역, 홈 최근 지출, DESIGN.md 4.4). 윗줄은 제목과 금액이 같은 줄이고 아랫줄은 보조 정보(sm muted)와 배지 하나다.
- * 금액을 두 줄의 세로 가운데에 두면 제목과 다른 높이라 눈이 지그재그로 움직였다. 카테고리 이모지는 왼쪽 32 칸에 따로
- * 세운다. glyphs면 이모지가 없는 줄도 칸을 비워 글자 왼쪽 끝을 맞춘다. 수입은 brand 글자다.
- * dense(내역)는 위아래 여백 8, 이모지 lg(18)에 24 칸이다. 홈 카드 안은 기본(여백 12, 이모지 xl에 32 칸)이다.
- * strong은 금액을 semibold로 올린다. 머리 원 없이 글자만 있는 홈 최근 지출에서 금액이 줄의 앵커다
+ * 금액을 두 줄의 세로 가운데에 두면 제목과 다른 높이라 눈이 지그재그로 움직였다. look을 주면 왼쪽에 카테고리 앵커를
+ * 둔다(categoryAnchor.tsx). 이모지 앵커일 때 제목 · 아랫줄의 카테고리 이름은 호출부가 이모지를 뗀 이름이다(leadingEmoji).
+ * 수입은 brand 글자다. dense(내역)는 위아래 여백 8, 홈 카드 안은 기본(여백 12)이다.
+ * strong은 금액을 semibold로 올린다(홈 최근 지출)
  */
 export function MoneyRow({
   label,
   onPress,
   inset,
-  glyphs,
-  emoji,
+  look,
   title,
   amount,
   income = false,
@@ -149,8 +150,7 @@ export function MoneyRow({
   checked?: boolean;
   strong?: boolean;
   inset?: 'card' | 'screen';
-  glyphs: boolean;
-  emoji: string | undefined;
+  look?: AnchorLook;
   title: string;
   amount: string;
   income?: boolean;
@@ -160,11 +160,7 @@ export function MoneyRow({
 }) {
   return (
     <Row inset={inset} dense={dense} checked={checked} label={label} onPress={onPress}>
-      {glyphs && (
-        <View className={dense ? 'w-6 items-center' : 'w-8 items-center'}>
-          {emoji !== undefined && <Text size={dense ? 'lg' : 'xl'}>{emoji}</Text>}
-        </View>
-      )}
+      {look && <CategoryAnchor look={look} />}
       <Stack className='flex-1 gap-1'>
         <Stack direction='row' className='gap-3'>
           <RNText numberOfLines={1} className='flex-1 font-sans text-md text-fg'>

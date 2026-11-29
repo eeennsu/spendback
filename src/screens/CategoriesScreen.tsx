@@ -13,8 +13,10 @@ import {
   setCategoryHidden,
   setReasonTagHidden,
 } from '../db/lists';
+import type { AnchorLook } from '../domain/categoryLook';
 import { mutate, read } from '../state/data';
 import { useLists } from '../state/lists';
+import { CategoryAnchor } from '../ui/categoryAnchor';
 import { IconButton } from '../ui/chrome';
 import { FormFrame } from '../ui/keyboard';
 import { Row } from '../ui/layout';
@@ -61,6 +63,8 @@ export function CategoriesScreen() {
             <EditableRow
               key={item.id}
               item={item}
+              // 이유 태그는 앵커가 없다(색 · 아이콘을 갖지 않는다)
+              look={tags ? undefined : lists.looks.get(item.id)}
               locked={!tags && !item.hidden && visible === 1}
               taken={name => name !== item.name && names.has(name)}
               onRename={name =>
@@ -106,12 +110,14 @@ export function CategoriesScreen() {
 
 function EditableRow({
   item,
+  look,
   locked,
   taken,
   onRename,
   onToggle,
 }: {
   item: Item;
+  look: AnchorLook | undefined;
   /** 입력에 남은 마지막 카테고리라 끌 수 없다 */
   locked: boolean;
   taken: (name: string) => boolean;
@@ -189,6 +195,7 @@ function EditableRow({
   // 동작이 둘(이름 바꾸기, 입력에 보이기)이라 줄 전체를 스위치로 만들지 않고 컨트롤마다 이름을 준다(DESIGN.md 3.7)
   return (
     <Row compact>
+      {look && <CategoryAnchor look={look} />}
       <Text tone={item.hidden ? 'muted' : 'default'} className='flex-1'>
         {item.hidden ? `${item.name} · 숨김` : item.name}
       </Text>

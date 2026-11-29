@@ -1,4 +1,4 @@
-import { Button, Card, Icon, Stack, Text } from '@eeennsu/native';
+import { Button, Card, Icon, Stack, Text, cn } from '@eeennsu/native';
 import type { IconName, Tone } from '@eeennsu/tokens';
 import { useNavigation, useScrollToTop } from '@react-navigation/native';
 import { type ComponentRef, useLayoutEffect, useRef } from 'react';
@@ -7,6 +7,7 @@ import { Pressable, ScrollView, View } from 'react-native-css/components';
 import { allBudgets } from '../db/budgets';
 import { recentExpenses, transactionsBetween, untaggedExpenses } from '../db/transactions';
 import { monthStatus } from '../domain/budget';
+import type { AnchorLook } from '../domain/categoryLook';
 import { daysInMonth } from '../domain/date';
 import { TAGGING_FROM, leadingEmoji, relativeDate } from '../domain/entry';
 import { fixedCostChecklist, installmentRound, paymentDate } from '../domain/fixedCost';
@@ -15,6 +16,7 @@ import { useQuery, useToday } from '../state/data';
 import { useLists } from '../state/lists';
 import { useHistoryFilter } from '../state/ui';
 import { Meter } from '../ui/Meter';
+import { ANCHOR_SHAPE, CategoryAnchor } from '../ui/categoryAnchor';
 import { MoneyRow, Row, Section } from '../ui/layout';
 import { Prose } from '../ui/prose';
 import { CardInboxSection } from './CardInboxSection';
@@ -53,10 +55,6 @@ export function HomeScreen() {
   const status = monthStatus(data.budgets, data.monthTransactions, today);
   const checklist = fixedCostChecklist(lists.fixedCosts, data.monthTransactions, month, today);
   const categoryName = (id: number) => lists.names.categories.get(id) ?? '카테고리';
-  // 최근 지출의 이모지 칸. 내역과 같이 하나라도 이모지 카테고리면 모든 줄에 둔다
-  const glyphs = data.recent.some(
-    tx => leadingEmoji(categoryName(tx.categoryId)).emoji !== undefined,
-  );
 
   return (
     <View className='flex-1 bg-canvas'>
@@ -181,7 +179,8 @@ export function HomeScreen() {
               {status.categories.map(item => (
                 <CategoryBudget
                   key={item.categoryId}
-                  name={categoryName(item.categoryId)}
+                  name={leadingEmoji(categoryName(item.categoryId)).rest}
+                  look={lists.looks.get(item.categoryId)}
                   spent={item.spent}
                   budget={item.budget}
                 />
@@ -211,8 +210,7 @@ export function HomeScreen() {
                       key={tx.id}
                       label={`${title}, ${meta}, ${formatWon(tx.amount)}`}
                       onPress={() => navigation.navigate('Entry', { transactionId: tx.id })}
-                      glyphs={glyphs}
-                      emoji={name.emoji}
+                      look={lists.looks.get(tx.categoryId)}
                       title={title}
                       amount={formatWon(tx.amount)}
                       meta={meta}
@@ -247,12 +245,12 @@ export function HomeScreen() {
 }
 
 /**
- * 행동을 기다리는 줄(고정비, 이유·만족도)의 왼쪽 앵커. 연한 원 안의 DS 아이콘이고 원 36 = 아이콘 20 + 여백 8×2다.
+ * 행동을 기다리는 줄(고정비, 이유·만족도)의 왼쪽 앵커. 카테고리 앵커와 같은 둥근 사각(ANCHOR_SHAPE)에 DS 아이콘이다.
  * 색은 뜻이 있을 때만 쓴다: 밀린 고정비는 warning, 고르기는 brand
  */
 function Bubble({ name, tone, className }: { name: IconName; tone: Tone; className: string }) {
   return (
-    <View className={`rounded-full p-2 ${className}`}>
+    <View testID='todo-anchor' className={cn(ANCHOR_SHAPE, className)}>
       <Icon name={name} tone={tone} />
     </View>
   );
@@ -261,14 +259,28 @@ function Bubble({ name, tone, className }: { name: IconName; tone: Tone; classNa
 /** 이 비율부터 예산에 가깝다고 보고 warning으로 칠한다. 넘으면 danger다 */
 const NEAR_BUDGET = 0.9;
 
-/** 카테고리 예산 한 줄. 사용률(%)이 큰 숫자이고, 이름 밑에 쓴 금액 / 예산 또는 초과액을 둔다 */
-function CategoryBudget({ name, spent, budget }: { name: string; spent: number; budget: number }) {
+/**
+ * 카테고리 예산 한 줄. 왼쪽에 카테고리 앵커, 사용률(%)이 큰 숫자이고, 이름 밑에 쓴 금액 / 예산 또는 초과액을 둔다.
+ * 막대는 카테고리 색이 아니라 상태색이다(주황 · 분홍이 warning · danger와 헷갈린다, PRD 13장)
+ */
+function CategoryBudget({
+  name,
+  look,
+  spent,
+  budget,
+}: {
+  name: string;
+  look: AnchorLook | undefined;
+  spent: number;
+  budget: number;
+}) {
   const over = spent > budget;
   const near = !over && spent >= budget * NEAR_BUDGET;
   const tone = over ? 'danger' : near ? 'warning' : 'default';
   return (
     <Row column>
-      <Stack direction='row' align='end' justify='between' className='gap-3'>
+      <Stack direction='row' align='center' justify='between' className='gap-3'>
+        {look && <CategoryAnchor look={look} />}
         <Stack className='flex-1 gap-1'>
           <Text>{name}</Text>
           <Text size='sm' tone={over ? 'danger' : 'muted'} className='tabular-nums'>

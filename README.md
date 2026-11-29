@@ -1,4 +1,4 @@
-# spendback
+# Spend Back
 
 온디바이스 LLM이 소비 회고를 써 주는 Android 가계부입니다. 기획과 결정 기록은 [docs/PRD.md](docs/PRD.md)에 있습니다.
 

@@ -367,7 +367,7 @@ describe('백업', () => {
   test('다른 파일, 다른 버전, 깨진 기록을 알린다', async () => {
     const backup = await exportBackup(await filled());
     expect(() => parseBackup('not json')).toThrow(new BackupError('JSON 파일이 아니에요'));
-    expect(() => parseBackup('{"app":"other"}')).toThrow('spendback 백업 파일이 아니에요');
+    expect(() => parseBackup('{"app":"other"}')).toThrow('Spend Back 백업 파일이 아니에요');
     expect(() => parseBackup(JSON.stringify({ ...backup, version: 4 }))).toThrow(
       '지원하지 않는 백업 버전이에요',
     );

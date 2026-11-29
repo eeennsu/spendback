@@ -222,7 +222,7 @@ export function parseBackup(text: string): Backup {
     throw new BackupError('JSON 파일이 아니에요');
   }
   const head = raw as { app?: unknown; version?: unknown } | null;
-  if (head?.app !== 'spendback') throw new BackupError('spendback 백업 파일이 아니에요');
+  if (head?.app !== 'spendback') throw new BackupError('Spend Back 백업 파일이 아니에요');
   if (head.version !== 1 && head.version !== 2 && head.version !== BACKUP_VERSION)
     throw new BackupError('지원하지 않는 백업 버전이에요');
   const parsed = BackupSchema.safeParse(upgrade(raw as Record<string, unknown>));

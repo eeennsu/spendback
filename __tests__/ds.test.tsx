@@ -38,7 +38,8 @@ test('Box의 className이 스타일로 풀린다', async () => {
 test('Badge는 표면과 글자에 variant 색을 나눠 준다', async () => {
   await mount(<Badge variant='primary'>고정비</Badge>);
 
-  expect(rootStyle()).toMatchObject({ backgroundColor: BRAND, borderRadius: 9999 });
+  // 0.6.0부터 Badge는 rounded-xl(--radius-xl)이다
+  expect(rootStyle()).toMatchObject({ backgroundColor: BRAND, borderRadius: 20 });
   expect(screen.getByText('고정비')).toHaveStyle({ color: ON_BRAND, fontSize: 13 });
 });
 

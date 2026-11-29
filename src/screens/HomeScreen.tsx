@@ -108,9 +108,8 @@ export function HomeScreen() {
                 <Prose size='sm' tone='muted'>
                   결제일이 오늘이거나 지났는데 아직 기록하지 않았어요
                 </Prose>
-                {/* 마지막 줄의 아래 여백(12)만큼 당겨 카드 위아래 여백을 같게 한다 */}
-                <View className='-mb-3'>
-                  {checklist.overdue.map(item => {
+                <View>
+                  {checklist.overdue.map((item, index) => {
                     const day = `${Number(paymentDate(item.dayOfMonth, month).slice(8))}일 결제`;
                     // 할부는 금액이 정해져 있어 "예상" 대신 회차를 쓴다(PRD 4.4)
                     const round = installmentRound(item, month);
@@ -123,6 +122,12 @@ export function HomeScreen() {
                         key={item.id}
                         label={`${item.name} 기록, ${detail}`}
                         onPress={() => navigation.navigate('Entry', { fixedCostId: item.id })}
+                        // 마지막 줄은 카드 아래 여백까지 늘려 눌림 배경이 카드 모서리에 닿고, 글자 아래 여백이 카드 위 여백과 같다
+                        className={
+                          index === checklist.overdue.length - 1
+                            ? '-mb-6 rounded-b-xl pb-6'
+                            : undefined
+                        }
                       >
                         <Bubble name='calendar' tone='warning' className='bg-warning-subtle' />
                         <Stack className='flex-1 gap-1'>
@@ -146,22 +151,26 @@ export function HomeScreen() {
         <CardInboxSection today={today} />
 
         {data.untagged > 0 && (
-          // 줄 하나라 카드 위아래 여백을 줄여 숫자 카드보다 가볍게 둔다
-          <Card className='py-3'>
+          // 줄 하나라 카드 위아래 여백을 줄여 숫자 카드보다 가볍게 둔다. 여백은 줄이 갖고 카드를 꽉 채워
+          // 눌림 배경이 카드 모서리까지 닿는다(overflow-hidden이 둥글게 자른다)
+          <Card className='overflow-hidden py-0'>
             <Row
               chevron
               label={`이유·만족도 고르기, 이유나 만족도가 빈 지출 ${data.untagged}건`}
               onPress={() => navigation.navigate('Tagging')}
+              className='py-6'
             >
               <Bubble name='pencil' tone='brand' className='bg-brand-subtle' />
               <Stack className='flex-1 gap-1'>
-                <Text>이유·만족도 고르기</Text>
+                {/* 건수가 이 줄의 앵커다. 오른쪽 끝은 떠 있는 기록 버튼 자리라 제목 바로 옆에 둔다 */}
+                <Stack direction='row' align='center' className='gap-2'>
+                  <Text>이유·만족도 고르기</Text>
+                  <Text size='lg' className='tabular-nums'>{`${data.untagged}건`}</Text>
+                </Stack>
                 <Prose size='sm' tone='muted'>
                   이유나 만족도가 빈 지출
                 </Prose>
               </Stack>
-              {/* 건수가 이 줄의 앵커다. 몇 건이 밀렸는지가 누를지 정하는 값이다 */}
-              <Text size='lg' className='tabular-nums'>{`${data.untagged}건`}</Text>
             </Row>
           </Card>
         )}
@@ -266,7 +275,8 @@ function CategoryBudget({ name, spent, budget }: { name: string; spent: number; 
             {over ? `${formatWon(spent - budget)} 초과` : formatWonFraction(spent, budget)}
           </Text>
         </Stack>
-        <Text size='xl' tone={tone} className='tabular-nums'>
+        {/* lg: 이번 달 지출 금액(xl)보다 한 단 가볍게 둔다 */}
+        <Text size='lg' tone={tone} className='tabular-nums'>
           {formatPercent(spent, budget)}
         </Text>
       </Stack>
@@ -322,12 +332,15 @@ function MonthTotal({
         <Text size='xl' className='tabular-nums'>
           {formatWon(expense)}
         </Text>
-        {/* 항목마다 따로 줄을 바꿔 "수입 3,200,000원"이 금액만 다음 줄로 떨어지지 않게 한다 */}
+        {/*
+          항목마다 따로 줄을 바꿔 "수입 3,200,000원"이 금액만 다음 줄로 떨어지지 않게 한다.
+          구분 기호 " · "는 앞 항목 끝에 붙여 줄 끝에 남기고, 다음 줄은 항목 이름으로 시작한다
+        */}
         {detail.length > 0 && (
-          <Stack direction='row' wrap className='gap-x-3'>
-            {detail.map(text => (
+          <Stack direction='row' wrap className='gap-x-1'>
+            {detail.map((text, index) => (
               <Text key={text} size='sm' tone='muted' className='tabular-nums'>
-                {text}
+                {index < detail.length - 1 ? `${text} ·` : text}
               </Text>
             ))}
           </Stack>

@@ -62,7 +62,8 @@ export function Section({
  * compact는 안쪽에 이미 48 높이의 누름 영역(이름 버튼, 스위치)이 있는 줄이라 위아래 여백을 4로 줄인다.
  * dense는 줄이 많은 목록(내역)이라 위아래 여백을 8로 줄인다. 두 줄이면 64로 누름 영역 48을 넘는다.
  * chevron은 다른 화면으로 가는 줄이다(설정, 회고 목록, 고정비). 시트를 여는 줄(내역, 최근 지출)에는 달지 않는다.
- * checked를 주면 줄 전체가 체크박스다(이유·만족도 고르기)
+ * checked를 주면 줄 전체가 체크박스다(이유·만족도 고르기).
+ * className은 줄 하나만 다르게 할 때 쓴다(카드 끝에 닿는 줄의 눌림 배경 등). 기본 여백과 충돌하면 이긴다
  */
 export function Row({
   column = false,
@@ -73,6 +74,7 @@ export function Row({
   label,
   onPress,
   inset = 'card',
+  className: extra,
   children,
 }: {
   column?: boolean;
@@ -83,6 +85,7 @@ export function Row({
   label?: string;
   onPress?: () => void;
   inset?: 'card' | 'screen';
+  className?: string;
   children: Children;
 }) {
   // 눌림 배경을 카드 끝까지 늘려 글자가 눌림 사각형 가장자리에 붙지 않게 한다
@@ -90,6 +93,7 @@ export function Row({
     inset === 'card' ? '-mx-6 px-6' : '-mx-4 px-4',
     compact ? 'py-1' : dense ? 'py-2' : 'py-3',
     column ? 'gap-2' : 'flex-row items-center gap-3',
+    extra,
   );
   if (label === undefined) return <View className={className}>{children as ReactNode}</View>;
   return (

@@ -1,3 +1,5 @@
+import { eq } from 'drizzle-orm';
+
 import { testDb } from '../jest/db';
 import type { Db } from '../src/db';
 import {
@@ -20,7 +22,7 @@ import {
   setCategoryHidden,
 } from '../src/db/lists';
 import { saveRetrospective } from '../src/db/retrospectives';
-import { cardInbox } from '../src/db/schema';
+import { cardInbox, categories } from '../src/db/schema';
 import { getSetting, setSetting } from '../src/db/settings';
 import {
   type TransactionInput,
@@ -340,7 +342,7 @@ describe('백업', () => {
 
   test('옛 백업에 겹친 카테고리 이름이 있으면 뒤에 id를 붙여 넣는다', async () => {
     const backup = await exportBackup(await filled());
-    const copy = { ...backup.categories[0], id: 999, sortOrder: 999 };
+    const copy = { ...backup.categories[0], id: 999, sortOrder: 999, color: null };
     backup.categories.push(copy);
     const target = testDb();
     await importBackup(target, backup);
@@ -368,7 +370,7 @@ describe('백업', () => {
     const backup = await exportBackup(await filled());
     expect(() => parseBackup('not json')).toThrow(new BackupError('JSON 파일이 아니에요'));
     expect(() => parseBackup('{"app":"other"}')).toThrow('spendback 백업 파일이 아니에요');
-    expect(() => parseBackup(JSON.stringify({ ...backup, version: 4 }))).toThrow(
+    expect(() => parseBackup(JSON.stringify({ ...backup, version: 5 }))).toThrow(
       '지원하지 않는 백업 버전이에요',
     );
     const broken = {
@@ -381,6 +383,58 @@ describe('백업', () => {
       transactions: backup.transactions.map(tx => ({ ...tx, suggestedCategoryId: 99 })),
     };
     expect(() => parseBackup(JSON.stringify(suggested))).toThrow('백업의 기록이 올바르지 않아요');
+  });
+
+  test('카테고리 색과 아이콘이 내보내고 가져와도 그대로다', async () => {
+    const db = testDb();
+    await db.update(categories).set({ color: null }).where(eq(categories.name, '쇼핑'));
+    await db
+      .update(categories)
+      .set({ color: 4, icon: 'car' })
+      .where(eq(categories.name, '문화·여가'));
+    const backup = await exportBackup(db);
+    const target = testDb();
+    await importBackup(target, parseBackup(JSON.stringify(backup)));
+    expect((await exportBackup(target)).categories).toEqual(backup.categories);
+    expect(backup.categories.find(c => c.name === '문화·여가')).toMatchObject({
+      color: 4,
+      icon: 'car',
+    });
+  });
+
+  test('버전 3 파일은 기본 이름 카테고리에만 기본 색과 아이콘을 채운다', async () => {
+    const backup = await exportBackup(await filled());
+    const v3 = {
+      ...backup,
+      version: 3,
+      categories: backup.categories.map(({ color: _c, icon: _i, ...c }) =>
+        c.name === '식비' && c.type === 'expense' ? { ...c, name: '밥' } : c,
+      ),
+    };
+    const read = parseBackup(JSON.stringify(v3));
+    const look = (name: string) => read.categories.find(c => c.name === name);
+    expect(look('밥')).toMatchObject({ color: null, icon: null });
+    expect(look('생활')).toMatchObject({ color: 6, icon: 'shopping-basket' });
+    // 식비를 되살려 겹친 이름은 id가 작은 하나만 채운다
+    const living = v3.categories.find(c => c.name === '생활');
+    const dup = { ...v3, categories: [...v3.categories, { ...living, id: 900, sortOrder: 900 }] };
+    const dupRead = parseBackup(JSON.stringify(dup));
+    expect(dupRead.categories.filter(c => c.color === 6)).toHaveLength(1);
+  });
+
+  test('버전 4의 겹친 색, 수입 카테고리의 색, 모르는 아이콘은 받지 않는다', async () => {
+    const backup = await exportBackup(await filled());
+    const withCategory = (index: number, patch: object) => ({
+      ...backup,
+      categories: backup.categories.map((c, i) => (i === index ? { ...c, ...patch } : c)),
+    });
+    const income = backup.categories.findIndex(c => c.type === 'income');
+    for (const broken of [
+      withCategory(2, { color: 1 }),
+      withCategory(income, { color: 6 }),
+      withCategory(0, { icon: 'rocket' }),
+    ])
+      expect(() => parseBackup(JSON.stringify(broken))).toThrow('백업의 기록이 올바르지 않아요');
   });
 
   test('주간 회고를 뺀 2026-10-05 전 백업의 주간 회고는 읽고 버린다', async () => {
@@ -418,7 +472,7 @@ describe('백업', () => {
       fixedCosts: backup.fixedCosts.map(withoutInstallment),
     };
     const read = parseBackup(JSON.stringify(v1));
-    expect(read.version).toBe(3);
+    expect(read.version).toBe(4);
     expect(read.transactions[2]).toMatchObject({
       merchant: null,
       suggestedCategoryId: null,
@@ -430,7 +484,7 @@ describe('백업', () => {
     const backup = await exportBackup(await filled());
     const v2 = { ...backup, version: 2, fixedCosts: backup.fixedCosts.map(withoutInstallment) };
     const read = parseBackup(JSON.stringify(v2));
-    expect(read.version).toBe(3);
+    expect(read.version).toBe(4);
     expect(read.fixedCosts[1]).toMatchObject({
       installmentMonths: null,
       installmentTotal: null,

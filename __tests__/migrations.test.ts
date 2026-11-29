@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 
 import migrations from '../src/db/migrations/migrations';
+import { defaultLook } from '../src/domain/categoryLook';
 
 /**
  * drizzle-kit이 만든 SQL과 손으로 쓴 기본값(0001_seed.sql)이 순서대로 적용되는지 Node 내장 SQLite로 확인한다.
@@ -124,4 +125,40 @@ test('겹친 카테고리 · 이유 태그 이름은 뒤에 id를 붙여 가른 
   expect(() =>
     db.exec(`INSERT INTO categories (type, name, sort_order) VALUES ('expense', '식비', 100)`),
   ).toThrow(/UNIQUE constraint failed/);
+});
+
+test('기본 카테고리의 색과 아이콘은 defaultLook과 같다(0009)', () => {
+  const db = migrated();
+  const rows = db.prepare('SELECT type, name, is_default, color, icon FROM categories').all();
+  expect(rows).toHaveLength(14);
+  for (const row of rows) {
+    const { color, icon } = defaultLook({
+      type: row.type as 'expense' | 'income',
+      name: row.name as string,
+      isDefault: row.is_default === 1,
+    });
+    expect({ color: row.color, icon: row.icon }).toEqual({ color, icon });
+  }
+});
+
+test('이름을 바꾼 것 · 옮겨 온 것은 비우고 숨긴 카테고리도 색을 갖는다(0009)', () => {
+  const db = new DatabaseSync(':memory:');
+  const all = Object.values(migrations.migrations);
+  for (const sql of all.slice(0, 9)) db.exec(sql);
+  db.exec("UPDATE categories SET name = '밥' WHERE name = '식비'");
+  db.exec("INSERT INTO categories (type, name, sort_order) VALUES ('expense', '💰 개인 용돈', 99)");
+  db.exec("UPDATE categories SET hidden = 1 WHERE name = '생활'");
+  db.exec(all[9]);
+  const look = (name: string) =>
+    db.prepare('SELECT color, icon FROM categories WHERE name = ?').get(name);
+  expect(look('밥')).toEqual({ color: null, icon: null });
+  expect(look('💰 개인 용돈')).toEqual({ color: null, icon: null });
+  expect(look('생활')).toEqual({ color: 6, icon: 'shopping-basket' });
+});
+
+test('같은 색을 두 카테고리에 넣을 수 없다(0009)', () => {
+  const db = migrated();
+  expect(() => db.exec("UPDATE categories SET color = 1 WHERE name = '배달'")).toThrow(
+    /UNIQUE constraint failed/,
+  );
 });

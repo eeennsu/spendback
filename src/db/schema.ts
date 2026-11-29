@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
+import { CATEGORY_ICONS } from '../domain/categoryLook';
 import type { Output } from '../retro/check';
 import type { KeyedFacts } from '../retro/keys';
 
@@ -38,8 +39,17 @@ export const categories = sqliteTable(
     sortOrder: integer('sort_order').notNull(),
     hidden: hidden(),
     isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
+    /** 지출 카테고리의 고정 색 슬롯 1~7. 비어 있을 수 있고, 숨긴 카테고리도 갖는다(0009) */
+    color: integer('color'),
+    /** 아이콘 이름(src/domain/categoryLook.ts의 CATEGORY_ICONS) */
+    icon: text('icon', { enum: CATEGORY_ICONS }),
   },
-  t => [uniqueIndex('categories_type_name').on(t.type, t.name)],
+  t => [
+    uniqueIndex('categories_type_name').on(t.type, t.name),
+    uniqueIndex('categories_color')
+      .on(t.color)
+      .where(sql`${t.color} IS NOT NULL`),
+  ],
 );
 
 export const reasonTags = sqliteTable(

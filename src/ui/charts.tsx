@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useCssElement } from 'react-native-css';
 import { View } from 'react-native-css/components';
-import Svg, { Circle, Line, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, Pattern, Rect, Text as SvgText } from 'react-native-svg';
 
 import type { CategoryColor } from '../domain/categoryLook';
 import { Prose } from './prose';
@@ -59,6 +59,36 @@ const sliceClass = (color: CategoryColor | null) =>
 const sliceOpacity = (color: CategoryColor | null) => (color ? 1 : REST_OPACITY);
 
 /**
+ * "그 외 N개"의 빗금. 회색 조각 위에 45도 빗금을 덮어 카테고리 하나인 회색 조각과 묶음을 가른다. 선 색은 다른 SVG와 같이
+ * 클래스(stroke-fg-muted)로 정한다. 패턴 id는 Svg마다 달라야 한 화면의 도넛과 견본이 서로 덮지 않는다
+ */
+function Hatch({ id, cell }: { id: string; cell: number }) {
+  return (
+    <Defs>
+      <Pattern
+        id={id}
+        width={cell}
+        height={cell}
+        patternUnits='userSpaceOnUse'
+        patternTransform='rotate(45)'
+      >
+        <Divider
+          className='stroke-fg-muted'
+          x1={0}
+          y1={0}
+          x2={0}
+          y2={cell}
+          strokeWidth={cell / 3}
+        />
+      </Pattern>
+    </Defs>
+  );
+}
+
+/** useId의 ':'는 url(#…) 참조를 깨뜨릴 수 있어 걷어 낸다 */
+const useHatchId = () => `hatch${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+
+/**
  * 조각 색 견본. 표의 줄 앞에 두어 조각과 줄을 잇는다(같은 %가 둘이어도 구분된다). 스크린 리더는 줄 글자를 읽는다.
  * rest는 여러 카테고리를 묶은 조각(회고의 "그 외")이라 색이 있어도 회색이다
  */
@@ -72,9 +102,11 @@ export function Swatch({
   testID?: string;
 }) {
   const shown = rest ? null : color;
+  const hatch = useHatchId();
   return (
     <View accessibilityElementsHidden importantForAccessibility='no-hide-descendants'>
       <Svg width={12} height={12}>
+        {rest && <Hatch id={hatch} cell={3} />}
         <Ring
           testID={testID}
           className={sliceClass(shown)}
@@ -85,6 +117,17 @@ export function Swatch({
           fill='none'
           strokeWidth={6}
         />
+        {rest && (
+          <Circle
+            testID={testID && `${testID}-hatch`}
+            cx={6}
+            cy={6}
+            r={3}
+            fill='none'
+            stroke={`url(#${hatch})`}
+            strokeWidth={6}
+          />
+        )}
         {/* 옅은 회색 견본도 카드 바탕에서 보이게 테두리를 긋는다(5차 028) */}
         {!shown && (
           <Ring
@@ -119,7 +162,10 @@ export type Slice = {
  * 순위를 따르면 같은 카테고리가 달마다 다른 색이 된다. 표의 견본이 조각과 이름을 잇는다
  */
 export function Donut({ slices, percents }: { slices: Slice[]; percents: string[] }) {
+  const hatch = useHatchId();
   const size = 200;
+  // 오른쪽·왼쪽 조각의 % 글자가 Svg 밖으로 나가면 잘린다(48%의 %가 잘렸다). 좌우에 여백을 두고 viewBox로 그린다
+  const margin = 28;
   const width = 26;
   const r = 62;
   const c = 2 * Math.PI * r;
@@ -133,7 +179,13 @@ export function Donut({ slices, percents }: { slices: Slice[]; percents: string[
       accessibilityElementsHidden
       importantForAccessibility='no-hide-descendants'
     >
-      <Svg width={size} height={size}>
+      <Svg
+        testID='donut'
+        width={size + 2 * margin}
+        height={size}
+        viewBox={`${-margin} 0 ${size + 2 * margin} ${size}`}
+      >
+        {slices.some(slice => slice.rest) && <Hatch id={hatch} cell={5} />}
         {slices.map((slice, i) => {
           const fraction = fractions[i];
           const start = starts[i];
@@ -153,9 +205,26 @@ export function Donut({ slices, percents }: { slices: Slice[]; percents: string[
               strokeDashoffset={-start * c}
               transform={`rotate(-90 ${size / 2} ${size / 2})`}
             />,
-            fraction >= 0.05 && (
+            slice.rest && (
+              <Circle
+                key={`hatch-${slice.key}`}
+                testID={`hatch-${slice.key}`}
+                cx={size / 2}
+                cy={size / 2}
+                r={r}
+                fill='none'
+                stroke={`url(#${hatch})`}
+                strokeWidth={width}
+                strokeDasharray={`${fraction * c} ${c}`}
+                strokeDashoffset={-start * c}
+                transform={`rotate(-90 ${size / 2} ${size / 2})`}
+              />
+            ),
+            // 색 없는 카테고리 조각은 작아도 %를 적는다. 색으로 표의 줄을 이을 수 없다
+            (fraction >= 0.05 || (!slice.rest && slice.color === null)) && (
               <Label
                 key={`label-${slice.key}`}
+                testID={`label-${slice.key}`}
                 className='fill-fg-muted'
                 x={size / 2 + (r + width / 2 + 14) * Math.cos(angle)}
                 y={size / 2 + (r + width / 2 + 14) * Math.sin(angle) + 4}

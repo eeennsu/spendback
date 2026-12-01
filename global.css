@@ -148,7 +148,8 @@
  * 그대로 둔다. 줄 높이는 base가 배수로 다시 내므로 글자 크기를 따라 준다.
  * 이 값을 바꾸면 값을 어림해 둔 곳도 같이 고친다: BudgetScreen의 ROW_FIXED 등, CategoryLookSheet의 SHEET_PADDING ·
  * NONE_TEXT_WIDTH, charts.tsx percentWidth의 % 열 폭 경계와
- * amountWidth의 금액 칸 폭 표
+ * amountWidth의 금액 칸 폭 표,
+ * stackChartRow의 줄 고정 폭(CHART_ROW_FIXED)과 이름 폭
  */
 @theme {
   --spacing-3: 11px;

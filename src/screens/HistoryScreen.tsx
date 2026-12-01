@@ -1,4 +1,4 @@
-import { Button, Chip, Stack, Text, cn } from '@eeennsu/native';
+import { Button, Chip, Stack, Text } from '@eeennsu/native';
 import { useNavigation, useScrollToTop } from '@react-navigation/native';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { FlatList, useWindowDimensions } from 'react-native';
@@ -36,7 +36,7 @@ import {
   useHistoryFilter,
   viewedMonth,
 } from '../state/ui';
-import { Donut, Swatch, amountWidth, percentWidth } from '../ui/charts';
+import { Donut, ShareLine, Swatch, amountWidth, percentWidth, stackChartRow } from '../ui/charts';
 import { IconButton } from '../ui/chrome';
 import { Empty, MoneyRow, Row, Section } from '../ui/layout';
 import { Prose } from '../ui/prose';
@@ -400,7 +400,7 @@ function CategoryShare({
   colorOf: (id: number) => CategoryColor | null;
   onPick: (categoryIds: number[]) => void;
 }) {
-  const { fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const kind = type === 'income' ? 'income' : 'expense';
   const target = rows.filter(r => r.type === kind);
   const total = target.reduce((n, r) => n + r.amount, 0);
@@ -416,10 +416,10 @@ function CategoryShare({
   }));
   const percents = slices.map(slice => formatPercent(slice.amount, total));
   // 표의 모든 줄이 같은 금액 칸 폭을 써야 % 열의 오른쪽 끝이 줄마다 같다(큰 글자에서 금액이 최소 폭을 넘는다)
-  const amountClass = amountWidth(
-    slices.map(slice => formatWon(slice.amount)),
-    fontScale,
-  );
+  const amounts = slices.map(slice => formatWon(slice.amount));
+  const amountClass = amountWidth(amounts, fontScale);
+  // 큰 글자에서는 이름 칸이 모자라 표 전체를 두 단으로 쌓는다(줄마다 달리 쌓지 않는다)
+  const stacked = stackChartRow(width, fontScale, amounts);
   return (
     // 칩과 카드 사이를 목록의 첫 날짜 머리만큼 띄운다
     <View className='pt-2'>
@@ -438,21 +438,18 @@ function CategoryShare({
               // 스크린 리더는 이모지 이름을 읽지 않게 이름만 읽는다(목록 줄과 같다)
               label={`${leadingEmoji(slice.label).rest} ${percents[i]}, ${formatWon(slice.amount)}, 내역 보기`}
               onPress={() => onPick(slice.ids)}
+              column={stacked}
             >
-              <Swatch color={slice.color} testID={`swatch-${slice.key}`} />
               {/* 이름은 낱말(가운뎃점·공백) 사이에서만 줄을 바꾼다(200%에서 "주거·통/신") */}
-              <Prose className='flex-1'>{slice.label}</Prose>
-              {/* 금액 자릿수가 달라도 % 열이 곧게 서게 폭을 고정하고, 큰 글자에서는 글자 배율을 따라 키운다 */}
-              <Text
-                size='sm'
-                tone='muted'
-                className={cn(percentWidth(fontScale), 'text-right tabular-nums')}
-              >
-                {percents[i]}
-              </Text>
-              <Text className={cn(amountClass, 'text-right tabular-nums')}>
-                {formatWon(slice.amount)}
-              </Text>
+              <ShareLine
+                swatch={<Swatch color={slice.color} testID={`swatch-${slice.key}`} />}
+                name={slice.label}
+                percent={percents[i]}
+                amount={amounts[i]}
+                percentClass={percentWidth(fontScale)}
+                amountClass={amountClass}
+                stacked={stacked}
+              />
             </Row>
           ))}
         </View>

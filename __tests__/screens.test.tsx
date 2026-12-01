@@ -749,6 +749,30 @@ describe('내역', () => {
     }
   });
 
+  describe('차트 표의 큰 글자', () => {
+    const jestWindow = Dimensions.get('window');
+    afterEach(() => Dimensions.set({ window: jestWindow }));
+
+    // 이름과 같은 줄에 % · 금액이 있으면 그 줄(눌리는 줄)이 % 글자를 품는다
+    const nameLineHas = async (fontScale: number, percent: string) => {
+      Dimensions.set({ window: { ...jestWindow, width: 393, fontScale } });
+      await addTransaction(db, expense({ memo: '점심 순대국', categoryId: 1 }));
+      await addTransaction(db, expense({ memo: '편의점 커피', categoryId: 2, amount: 4500 }));
+      await mount(<HistoryScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: '차트' }));
+      const name = await screen.findByText('식비');
+      return within(name.parent!).queryByText(percent) !== null;
+    };
+
+    test('글자 100%면 이름과 %가 한 줄에 있다', async () => {
+      expect(await nameLineHas(1, '68%')).toBe(true);
+    });
+
+    test('글자 200%면 이름이 %와 금액과 다른 줄에 있다(이름 칸이 4~36px만 남았다)', async () => {
+      expect(await nameLineHas(2, '68%')).toBe(false);
+    });
+  });
+
   test('차트 보기는 도넛과 같은 값의 표이고, 줄을 누르면 그 카테고리의 목록으로 간다', async () => {
     await addTransaction(db, expense({ memo: '점심 순대국', categoryId: 1 }));
     await addTransaction(db, expense({ memo: '편의점 커피', categoryId: 2, amount: 4500 }));

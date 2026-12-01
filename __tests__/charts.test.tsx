@@ -1,7 +1,14 @@
 import { render, screen } from '@testing-library/react-native';
 
 import { registerGlobalCss } from '../jest/css';
-import { Donut, Swatch, amountWidth, labelWidth, percentWidth } from '../src/ui/charts';
+import {
+  Donut,
+  Swatch,
+  amountWidth,
+  labelWidth,
+  percentWidth,
+  stackChartRow,
+} from '../src/ui/charts';
 
 // 차트는 스크린 리더에서 숨겨 두어 숨긴 요소까지 찾는다
 const HIDDEN = { includeHiddenElements: true };
@@ -173,5 +180,25 @@ describe('amountWidth', () => {
       const em = [...text].reduce((n, c) => n + (c === '원' ? 1 : /[0-9]/.test(c) ? 0.6 : 0.3), 0);
       expect(em * 15 * fontScale).toBeLessThanOrEqual(widths[amountWidth([text], fontScale)]);
     }
+  });
+});
+
+describe('stackChartRow', () => {
+  const long = ['1,200,000원', '95,250원'];
+  const short = ['300,000원', '95,250원'];
+
+  // 줄 폭 = 화면 여백 28 + 카드 안쪽 40 + 테두리 2 + 견본 12 + 간격 33 = 115, 이름에 "주거·통신" 68px × 글자 배율을 남긴다
+  test.each([
+    [393, 1, long, false],
+    [360, 1, long, false],
+    [393, 1.15, long, false],
+    [360, 1.15, long, true],
+    [393, 1.3, short, false],
+    [393, 1.3, long, true],
+    [360, 1.3, short, true],
+    [393, 2, short, true],
+    [360, 2, long, true],
+  ])('폭 %sdp · 글자 %s배 · %j면 두 단으로 쌓는가: %s', (width, fontScale, amounts, stacked) => {
+    expect(stackChartRow(width, fontScale, amounts)).toBe(stacked);
   });
 });

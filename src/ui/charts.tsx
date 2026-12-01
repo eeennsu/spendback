@@ -1,3 +1,5 @@
+import { Text, cn } from '@eeennsu/native';
+import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { useCssElement } from 'react-native-css';
 import { View } from 'react-native-css/components';
@@ -193,10 +195,76 @@ const amountEm = (text: string) =>
  * 글자만큼 늘어 자릿수마다 폭이 달라지고 왼쪽 % 칸이 밀렸다(200%). 그 표의 가장 긴 금액이 글자 배율에서 드는 가장 작은
  * 최소 폭이다. 어림이 모자라도 글자가 잘리지 않게 `w`가 아니라 `min-w`다. md 크기나 간격 키를 바꾸면 다시 잰다(global.css)
  */
-export function amountWidth(amounts: string[], fontScale: number) {
+export const amountWidth = (amounts: string[], fontScale: number) =>
+  amountBucket(amounts, fontScale)[0];
+
+const amountBucket = (amounts: string[], fontScale: number) => {
   const px = Math.max(0, ...amounts.map(amountEm)) * AMOUNT_FONT * fontScale;
-  return (AMOUNT_WIDTHS.find(([, width]) => px <= width) ??
-    AMOUNT_WIDTHS[AMOUNT_WIDTHS.length - 1])[0];
+  return AMOUNT_WIDTHS.find(([, width]) => px <= width) ?? AMOUNT_WIDTHS[AMOUNT_WIDTHS.length - 1];
+};
+
+/** 줄이 이름 말고 쓰는 폭(dp): 화면 여백 14×2 + 카드 안쪽 20×2 + 카드 테두리 2 + 견본 12 + 간격 11×3 */
+const CHART_ROW_FIXED = 115;
+/** 글자 100%에서 "주거·통신" 같은 이름이 한 줄에 드는 폭(dp). md 15px × 4.5자 */
+const CHART_NAME_WIDTH = 68;
+const PERCENT_PX = { 'w-12': 48, 'w-16': 64, 'w-20': 80 } as const;
+
+/**
+ * 표의 줄을 두 단(윗단 견본 + 이름, 아랫단 오른쪽에 % · 금액)으로 쌓을지. 한 줄에 두면 이름 칸에 남는 폭이 이름이 한 줄에
+ * 드는 폭(68 × 배율)보다 좁을 때다. 글자 배율만 보면 좁은 폰(360dp)이나 긴 금액에서 틀려 `stackBudgetRow`처럼 화면 폭과 그 표의
+ * 금액 칸 폭을 같이 본다. 한 표가 모두 같은 모양이어야 해서 줄마다가 아니라 표마다 한 번 정한다. 값을 바꾸면 global.css 주석의 곳을 같이 본다
+ */
+export function stackChartRow(width: number, fontScale: number, amounts: string[]) {
+  const columns = PERCENT_PX[percentWidth(fontScale)] + amountBucket(amounts, fontScale)[1];
+  return width - CHART_ROW_FIXED - columns < CHART_NAME_WIDTH * fontScale;
+}
+
+/**
+ * 표 줄의 안쪽(견본 · 이름 · % · 금액). 한 단이면 한 줄에 놓고, 두 단이면 윗단에 견본과 이름, 아랫단 오른쪽에 % · 금액을 둔다.
+ * 두 단은 부모 Row에 `column`을 줘야 한다. % · 금액 칸의 클래스가 같아 아랫단의 오른쪽 끝도 줄마다 같다
+ */
+export function ShareLine({
+  swatch,
+  name,
+  percent,
+  amount,
+  percentClass,
+  amountClass,
+  stacked,
+}: {
+  swatch: ReactNode;
+  name: string;
+  percent: string;
+  amount: string;
+  percentClass: string;
+  amountClass: string;
+  stacked: boolean;
+}) {
+  const title = <Prose className='flex-1'>{name}</Prose>;
+  const numbers = (
+    <>
+      {/* 금액 자릿수가 달라도 % 열이 곧게 서게 폭을 고정하고, 큰 글자에서는 글자 배율을 따라 키운다 */}
+      <Text size='sm' tone='muted' className={cn(percentClass, 'text-right tabular-nums')}>
+        {percent}
+      </Text>
+      <Text className={cn(amountClass, 'text-right tabular-nums')}>{amount}</Text>
+    </>
+  );
+  return stacked ? (
+    <>
+      <View className='flex-row items-center gap-3'>
+        {swatch}
+        {title}
+      </View>
+      <View className='flex-row justify-end gap-3'>{numbers}</View>
+    </>
+  ) : (
+    <>
+      {swatch}
+      {title}
+      {numbers}
+    </>
+  );
 }
 
 /**

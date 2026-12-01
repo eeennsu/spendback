@@ -1,4 +1,4 @@
-import { Button, Card, Stack, Text, cn } from '@eeennsu/native';
+import { Button, Card, Stack, Text } from '@eeennsu/native';
 import { type StaticScreenProps, useFocusEffect, useNavigation } from '@react-navigation/native';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
@@ -32,7 +32,16 @@ import { isStale } from '../retro/stale';
 import { useQuery, useToday } from '../state/data';
 import { useLists } from '../state/lists';
 import { type Generation, modelFor, useGeneration } from '../state/retro';
-import { DailyBars, Donut, type Slice, Swatch, amountWidth, percentWidth } from '../ui/charts';
+import {
+  DailyBars,
+  Donut,
+  ShareLine,
+  type Slice,
+  Swatch,
+  amountWidth,
+  percentWidth,
+  stackChartRow,
+} from '../ui/charts';
 import { HeaderAction } from '../ui/chrome';
 import { Row, ScreenScroll, Section } from '../ui/layout';
 import { Prose, wrapWords } from '../ui/prose';
@@ -47,7 +56,7 @@ type Params = { kind: PeriodKind; start: string };
 export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
   const { kind, start } = route.params;
   const navigation = useNavigation();
-  const { fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const today = useToday();
   const lists = useLists();
   const period = { kind, start, end: periodEnd(kind, start) };
@@ -190,10 +199,10 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
     facts.variable > 0 ? formatPercent(s.amount, facts.variable) : '0%',
   );
   // 표의 모든 줄이 같은 금액 칸 폭을 써야 % 열의 오른쪽 끝이 줄마다 같다(큰 글자에서 금액이 최소 폭을 넘는다)
-  const amountClass = amountWidth(
-    slices.map(s => formatWon(s.amount)),
-    fontScale,
-  );
+  const amounts = slices.map(s => formatWon(s.amount));
+  const amountClass = amountWidth(amounts, fontScale);
+  // 큰 글자에서는 이름 칸이 모자라 표 전체를 두 단으로 쌓는다(줄마다 달리 쌓지 않는다)
+  const stacked = stackChartRow(width, fontScale, amounts);
   const length = Number(period.end.slice(8));
   const days = Array.from({ length }, (_, i) => {
     const date = addDays(start, i);
@@ -288,22 +297,19 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
           {/* 줄 사이 간격은 줄 자신의 여백만 쓴다(Section gap은 제목과 내용 사이) */}
           <View>
             {slices.map((slice, i) => (
-              <Row key={slice.key}>
-                <Swatch color={slice.color} rest={slice.rest} testID={`swatch-${slice.key}`} />
+              <Row key={slice.key} column={stacked}>
                 {/* 이름은 낱말(가운뎃점·공백) 사이에서만 줄을 바꾼다(200%에서 "주거·통/신") */}
-                <Prose className='flex-1'>{slice.label}</Prose>
-                {/* 금액 자릿수가 달라도 % 열이 곧게 서게 폭을 고정하고, 큰 글자에서는 글자 배율을 따라 키운다 */}
-                <Text
-                  size='sm'
-                  tone='muted'
-                  className={cn(percentWidth(fontScale), 'text-right tabular-nums')}
-                >
-                  {percents[i]}
-                </Text>
-                {/* 금액 칸도 폭을 잡아 자릿수가 달라도 % 열이 밀리지 않는다(6차 024) */}
-                <Text className={cn(amountClass, 'text-right tabular-nums')}>
-                  {formatWon(slice.amount)}
-                </Text>
+                <ShareLine
+                  swatch={
+                    <Swatch color={slice.color} rest={slice.rest} testID={`swatch-${slice.key}`} />
+                  }
+                  name={slice.label}
+                  percent={percents[i]}
+                  amount={amounts[i]}
+                  percentClass={percentWidth(fontScale)}
+                  amountClass={amountClass}
+                  stacked={stacked}
+                />
               </Row>
             ))}
           </View>

@@ -281,8 +281,8 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
               <Row key={slice.key}>
                 <Swatch color={slice.color} rest={slice.rest} testID={`swatch-${slice.key}`} />
                 <Text className='flex-1'>{slice.label}</Text>
-                {/* 금액 자릿수가 달라도 % 열이 곧게 서게 폭을 정한다 */}
-                <Text size='sm' tone='muted' className='w-12 text-right tabular-nums'>
+                {/* 금액 자릿수가 달라도 % 열이 곧게 서게 폭을 정한다. 큰 글자에서는 늘어나 "47%"가 두 줄로 꺾이지 않는다 */}
+                <Text size='sm' tone='muted' className='min-w-12 text-right tabular-nums'>
                   {percents[i]}
                 </Text>
                 {/* 금액 칸도 폭을 잡아 자릿수가 달라도 % 열이 밀리지 않는다(6차 024) */}

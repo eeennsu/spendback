@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 
 import { registerGlobalCss } from '../jest/css';
-import { Donut, Swatch, labelWidth } from '../src/ui/charts';
+import { Donut, Swatch, labelWidth, percentWidth } from '../src/ui/charts';
 
 // 차트는 스크린 리더에서 숨겨 두어 숨긴 요소까지 찾는다
 const HIDDEN = { includeHiddenElements: true };
@@ -117,5 +117,22 @@ describe('Swatch', () => {
     expect(has('swatch-rest-hatch')).toBe(true);
     expect(has('swatch-gray-hatch')).toBe(false);
     expect(has('swatch-food-hatch')).toBe(false);
+  });
+});
+
+describe('percentWidth', () => {
+  test('글자 배율이 커질수록 % 열이 넓어져 줄마다 오른쪽 끝이 같다', () => {
+    expect(percentWidth(1)).toBe('w-12');
+    expect(percentWidth(1.29)).toBe('w-12');
+    expect(percentWidth(1.3)).toBe('w-16');
+    expect(percentWidth(1.69)).toBe('w-16');
+    expect(percentWidth(1.7)).toBe('w-20');
+    expect(percentWidth(2)).toBe('w-20');
+  });
+
+  // sm 13px, 숫자 3개와 %를 넉넉히 2.7em으로 잡은 "100%"의 폭이 열 폭(w-12 48 · w-16 64 · w-20 80)에 든다
+  test.each([1, 1.15, 1.3, 1.5, 1.7, 2])('글자 %s배에서 "100%%"가 열에 든다', fontScale => {
+    const column = { 'w-12': 48, 'w-16': 64, 'w-20': 80 }[percentWidth(fontScale)];
+    expect(13 * 2.7 * fontScale).toBeLessThanOrEqual(column);
   });
 });

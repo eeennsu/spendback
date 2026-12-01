@@ -1,4 +1,10 @@
-import { anchorLook, colorOwners, defaultLook, moveColor } from '../src/domain/categoryLook';
+import {
+  anchorLook,
+  asColor,
+  colorOwners,
+  defaultLook,
+  moveColor,
+} from '../src/domain/categoryLook';
 
 const seed = (type: 'expense' | 'income', name: string) =>
   defaultLook({ type, name, isDefault: true });
@@ -71,6 +77,16 @@ describe('moveColor', () => {
   test('수입 카테고리에 색을 주면 던진다', () => {
     expect(() => moveColor(rows, 20, 2)).toThrow();
   });
+
+  test('없는 id면 던진다', () => {
+    expect(() => moveColor(rows, 99, 2)).toThrow('없는 카테고리');
+  });
+});
+
+test('asColor는 1~7 밖의 값과 null을 없는 색으로 읽는다', () => {
+  for (const n of [0, 8, 1.5, -1, null]) expect(asColor(n)).toBeNull();
+  expect(asColor(1)).toBe(1);
+  expect(asColor(7)).toBe(7);
 });
 
 test('colorOwners는 숨긴 주인도 싣고 색 없는 줄은 뺀다', () => {

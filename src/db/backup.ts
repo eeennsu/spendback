@@ -212,8 +212,7 @@ function fillLook(value: unknown) {
   type Row = { id: number; type: 'expense' | 'income'; name: string; isDefault: boolean };
   // 객체가 아닌 원소는 그대로 둬 스키마가 거부하게 한다
   const isRow = (c: unknown): c is Row => typeof c === 'object' && c !== null;
-  const key = (c: Row) => `${c.type}
-${c.name}`;
+  const key = (c: Row) => `${c.type}\n${c.name}`;
   const first = new Map<string, number>();
   for (const c of value.filter(isRow)) first.set(key(c), Math.min(first.get(key(c)) ?? c.id, c.id));
   return value.map(c =>

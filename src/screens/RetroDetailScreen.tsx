@@ -1,6 +1,7 @@
-import { Button, Card, Stack, Text } from '@eeennsu/native';
+import { Button, Card, Stack, Text, cn } from '@eeennsu/native';
 import { type StaticScreenProps, useFocusEffect, useNavigation } from '@react-navigation/native';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { Text as RNText, View } from 'react-native-css/components';
 
 import { allBudgets } from '../db/budgets';
@@ -31,7 +32,7 @@ import { isStale } from '../retro/stale';
 import { useQuery, useToday } from '../state/data';
 import { useLists } from '../state/lists';
 import { type Generation, modelFor, useGeneration } from '../state/retro';
-import { DailyBars, Donut, type Slice, Swatch } from '../ui/charts';
+import { DailyBars, Donut, type Slice, Swatch, percentWidth } from '../ui/charts';
 import { HeaderAction } from '../ui/chrome';
 import { Row, ScreenScroll, Section } from '../ui/layout';
 import { Prose, wrapWords } from '../ui/prose';
@@ -46,6 +47,7 @@ type Params = { kind: PeriodKind; start: string };
 export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
   const { kind, start } = route.params;
   const navigation = useNavigation();
+  const { fontScale } = useWindowDimensions();
   const today = useToday();
   const lists = useLists();
   const period = { kind, start, end: periodEnd(kind, start) };
@@ -166,8 +168,10 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
       },
     );
   const colorOf = (id: number) => asColor(lists.categories.find(c => c.id === id)?.color ?? null);
-  const top = facts.categories.slice(0, 5);
-  const others = facts.categories.slice(5);
+  // 묶을 카테고리가 하나뿐이면 "그 외 1개"로 묶어도 줄 수가 같아, 자기 이름·색의 여섯 번째 조각으로 그린다
+  const topCount = facts.categories.length === 6 ? 6 : 5;
+  const top = facts.categories.slice(0, topCount);
+  const others = facts.categories.slice(topCount);
   const rest = others.reduce((n, c) => n + c.amount, 0);
   // 나머지 묶음은 기본 카테고리 "기타"와 이름이 겹치지 않게 개수로 부른다
   const slices: Slice[] = [
@@ -280,9 +284,14 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
             {slices.map((slice, i) => (
               <Row key={slice.key}>
                 <Swatch color={slice.color} rest={slice.rest} testID={`swatch-${slice.key}`} />
-                <Text className='flex-1'>{slice.label}</Text>
-                {/* 금액 자릿수가 달라도 % 열이 곧게 서게 폭을 정한다. 큰 글자에서는 늘어나 "47%"가 두 줄로 꺾이지 않는다 */}
-                <Text size='sm' tone='muted' className='min-w-12 text-right tabular-nums'>
+                {/* 이름은 낱말(가운뎃점·공백) 사이에서만 줄을 바꾼다(200%에서 "주거·통/신") */}
+                <Prose className='flex-1'>{slice.label}</Prose>
+                {/* 금액 자릿수가 달라도 % 열이 곧게 서게 폭을 고정하고, 큰 글자에서는 글자 배율을 따라 키운다 */}
+                <Text
+                  size='sm'
+                  tone='muted'
+                  className={cn(percentWidth(fontScale), 'text-right tabular-nums')}
+                >
                   {percents[i]}
                 </Text>
                 {/* 금액 칸도 폭을 잡아 자릿수가 달라도 % 열이 밀리지 않는다(6차 024) */}

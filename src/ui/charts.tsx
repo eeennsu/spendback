@@ -166,6 +166,14 @@ const MIN_MARGIN = 28;
 export const labelWidth = (text: string) => text.length * LABEL_FONT * 0.75;
 
 /**
+ * 표의 % 열 폭 클래스. 폭을 고정해 줄마다 오른쪽 끝을 맞추고, 글자 배율(fontScale)을 따라 키워 "100%"가 두 줄로 꺾이지 않게 한다.
+ * sm 13px(global.css 밀도)에서 "100%"를 2.7em(35px)로 잡으면 w-12(48)는 1.37배, w-16(64)은 1.82배, w-20(80)은 2.28배까지 든다.
+ * Tailwind가 만들도록 클래스는 글자 그대로 적는다. 글자 크기나 간격 키를 바꾸면 이 경계도 다시 잰다(global.css)
+ */
+export const percentWidth = (fontScale: number) =>
+  fontScale >= 1.7 ? 'w-20' : fontScale >= 1.3 ? 'w-16' : 'w-12';
+
+/**
  * % 글자 자리. 각도 순서로 놓으며, 앞서 놓은 글자 상자와 겹치면 반지름 방향으로 글자 높이만큼 바깥으로 민다. 상자는 유한하고
  * 밀수록 어떤 상자와도 멀어져 끝에는 겹치지 않는 자리가 있다. 작은 조각이 여러 개 이어져도 겹치지 않는다. y는 글자 가운데다
  */

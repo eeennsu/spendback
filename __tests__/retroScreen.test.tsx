@@ -407,6 +407,24 @@ test('카테고리 표의 나머지 묶음은 기본 카테고리 "기타"와 �
   error.mockRestore();
 });
 
+test('상위 5개 밖에 카테고리가 하나뿐이면 "그 외 1개" 대신 자기 이름의 여섯 번째 줄로 그린다', async () => {
+  const all = await db.select().from(categories);
+  const idOf = (name: string) => all.find(c => c.type === 'expense' && c.name === name)!.id;
+  const names = ['교통', '식비', '기타', '쇼핑', '생활', '배달'];
+  for (const [i, name] of names.entries()) {
+    await addTransaction(
+      db,
+      expense({ categoryId: idOf(name), amount: 60000 - i * 5000, date: '2026-08-16' }),
+    );
+  }
+  await mount('2026-08-01');
+
+  const hidden = { includeHiddenElements: true };
+  expect(await screen.findByTestId(`swatch-category-${idOf('배달')}`, hidden)).toBeTruthy();
+  expect(screen.queryByText(/그 외/)).toBeNull();
+  expect(screen.queryByTestId('swatch-rest', hidden)).toBeNull();
+});
+
 test('카테고리 표의 견본은 카테고리 색이고, 색이 없는 카테고리와 "그 외"는 흐린 회색이다', async () => {
   const all = await db.select().from(categories);
   const idOf = (name: string) => all.find(c => c.type === 'expense' && c.name === name)!.id;

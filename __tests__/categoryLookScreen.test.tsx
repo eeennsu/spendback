@@ -135,9 +135,10 @@ describe('색', () => {
 
     const status = screen.getByTestId('look-status');
     expect(status.props.accessibilityLiveRegion).toBe('polite');
-    expect(
-      await within(status).findByText('식비의 주황을 옮겨 왔어요 · 식비는 이제 색이 없어요'),
-    ).toBeOnTheScreen();
+    // 큰 글자에서 가운뎃점이 줄 끝에 남지 않게 두 문장을 가운뎃점 없이 두 줄로 따로 그린다
+    expect(await within(status).findByText('식비의 주황을 옮겨 왔어요')).toBeOnTheScreen();
+    expect(within(status).getByText('식비는 이제 색이 없어요')).toBeOnTheScreen();
+    expect(within(status).queryByText(/·/)).toBeNull();
     expect(rowAnchor('배달')).toHaveStyle({ backgroundColor: ORANGE_BG });
     expect(rowAnchor('식비')).toHaveStyle({ backgroundColor: GRAY_BG });
     expect(screen.getByRole('radio', { name: '주황, 배달이 쓰는 중' })).toBeChecked();
@@ -199,11 +200,9 @@ describe('아이콘', () => {
   test('"아이콘 없음"을 고르면 줄 앞에 무엇이 보일지 결과 줄이 말한다(태그 또는 이름 앞 이모지)', async () => {
     await mount(sheet(DELIVERY));
     await fireEvent.press(await screen.findByRole('radio', { name: '아이콘 없음' }));
-    expect(
-      await within(screen.getByTestId('look-status')).findByText(
-        '아이콘을 비웠어요 · 줄 앞에는 태그가 보여요',
-      ),
-    ).toBeOnTheScreen();
+    const status = screen.getByTestId('look-status');
+    expect(await within(status).findByText('아이콘을 비웠어요')).toBeOnTheScreen();
+    expect(within(status).getByText('줄 앞에는 태그가 보여요')).toBeOnTheScreen();
     // 다른 아이콘을 고르면 결과 줄은 안내로 돌아간다
     await fireEvent.press(screen.getByRole('radio', { name: ICON_NAMES.bus }));
     expect(await screen.findByText(/다른 카테고리가 쓰는 색을 고르면/)).toBeOnTheScreen();
@@ -213,9 +212,7 @@ describe('아이콘', () => {
     await mount(sheet(DELIVERY));
     await fireEvent.press(await screen.findByRole('radio', { name: '아이콘 없음' }));
     expect(
-      await within(screen.getByTestId('look-status')).findByText(
-        '아이콘을 비웠어요 · 줄 앞에는 💰가 보여요',
-      ),
+      await within(screen.getByTestId('look-status')).findByText('줄 앞에는 💰가 보여요'),
     ).toBeOnTheScreen();
   });
 

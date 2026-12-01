@@ -1,7 +1,7 @@
-import { Button, Chip, Stack, Text } from '@eeennsu/native';
+import { Button, Chip, Stack, Text, cn } from '@eeennsu/native';
 import { useNavigation, useScrollToTop } from '@react-navigation/native';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { FlatList } from 'react-native';
+import { FlatList, useWindowDimensions } from 'react-native';
 import { View } from 'react-native-css/components';
 
 import {
@@ -36,7 +36,7 @@ import {
   useHistoryFilter,
   viewedMonth,
 } from '../state/ui';
-import { Donut, Swatch } from '../ui/charts';
+import { Donut, Swatch, percentWidth } from '../ui/charts';
 import { IconButton } from '../ui/chrome';
 import { Empty, MoneyRow, Row, Section } from '../ui/layout';
 import { Prose } from '../ui/prose';
@@ -400,6 +400,7 @@ function CategoryShare({
   colorOf: (id: number) => CategoryColor | null;
   onPick: (categoryIds: number[]) => void;
 }) {
+  const { fontScale } = useWindowDimensions();
   const kind = type === 'income' ? 'income' : 'expense';
   const target = rows.filter(r => r.type === kind);
   const total = target.reduce((n, r) => n + r.amount, 0);
@@ -434,9 +435,14 @@ function CategoryShare({
               onPress={() => onPick(slice.ids)}
             >
               <Swatch color={slice.color} testID={`swatch-${slice.key}`} />
-              <Text className='flex-1'>{slice.label}</Text>
-              {/* 금액 자릿수가 달라도 % 열이 곧게 서게 폭을 정한다. 큰 글자에서는 늘어나 "47%"가 두 줄로 꺾이지 않는다 */}
-              <Text size='sm' tone='muted' className='min-w-12 text-right tabular-nums'>
+              {/* 이름은 낱말(가운뎃점·공백) 사이에서만 줄을 바꾼다(200%에서 "주거·통/신") */}
+              <Prose className='flex-1'>{slice.label}</Prose>
+              {/* 금액 자릿수가 달라도 % 열이 곧게 서게 폭을 고정하고, 큰 글자에서는 글자 배율을 따라 키운다 */}
+              <Text
+                size='sm'
+                tone='muted'
+                className={cn(percentWidth(fontScale), 'text-right tabular-nums')}
+              >
                 {percents[i]}
               </Text>
               <Text className='min-w-24 text-right tabular-nums'>{formatWon(slice.amount)}</Text>

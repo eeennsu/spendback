@@ -175,9 +175,10 @@ export function MoneyRow({
         {(meta !== '' || badge !== undefined) && (
           <Stack direction='row' align='center' className='gap-2'>
             {meta !== '' && (
-              <Text size='sm' tone='muted'>
+              // 두 줄이 되면 낱말 사이에서만 바뀐다("이유 습/관"으로 꺾이지 않게, DESIGN.md 3.4)
+              <Prose size='sm' tone='muted'>
                 {meta}
-              </Text>
+              </Prose>
             )}
             {badge !== undefined && (
               <Badge variant='secondary' size='sm'>

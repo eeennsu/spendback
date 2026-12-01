@@ -341,6 +341,18 @@ describe('이유·만족도 고르기', () => {
   beforeEach(() => jest.setSystemTime(new Date('2026-10-05T12:00:00')));
   afterEach(() => jest.setSystemTime(new Date('2026-09-24T12:00:00')));
 
+  test('줄의 아랫줄은 Android에서 낱말 사이에서만 줄을 바꾼다("이유 습/관"으로 꺾이지 않는다)', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await addTransaction(db, expense({ date: '2026-10-03', memo: '점심', reasonTagId: 1 }));
+      await mount(<TaggingScreen />);
+
+      expect(await screen.findByText(keepWords('식비 · 10월 3일 · 이유 필요'))).toBeOnTheScreen();
+    } finally {
+      os.restore();
+    }
+  });
+
   test('여러 지출을 골라 고른 값만 한 번에 붙이고, 둘 다 채운 지출은 목록에서 빠진다', async () => {
     const coffee = await addTransaction(db, expense({ date: '2026-10-02', memo: '커피' }));
     const lunch = await addTransaction(

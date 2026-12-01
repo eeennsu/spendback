@@ -27,9 +27,6 @@ import { Sheet } from '../ui/sheet';
 const HINT = '다른 카테고리가 쓰는 색을 고르면 그 색을 옮겨 오고, 그 카테고리는 색이 비어요';
 const INCOME_HINT = '수입 카테고리는 색을 고르지 않아요. 차트에서는 순서대로 색이 붙어요';
 const FAILED = '저장하지 못했어요. 다시 눌러 주세요';
-/** 가운뎃점 + WORD JOINER(U+2060, wrapWords가 넣는다)를 가운뎃점 + ZERO WIDTH SPACE(U+200B)로 바꿔 그 자리에서만 줄을 바꾼다 */
-const DOT_JOINED = `·${String.fromCharCode(0x2060)}`;
-const DOT_BREAK = `·${String.fromCharCode(0x200b)}`;
 
 /** 시트 좌우 여백(px-6, global.css 밀도로 20씩) */
 const SHEET_PADDING = 40;
@@ -56,7 +53,8 @@ export function CategoryLookSheet({ route }: StaticScreenProps<{ id: number }>) 
   const navigation = useNavigation();
   const lists = useLists();
   const { width, fontScale } = useWindowDimensions();
-  const [moved, setMoved] = useState('');
+  // 결과 문장들. 큰 글자에서 가운뎃점이 줄 끝에 남지 않게 문장마다 한 줄로 따로 그린다
+  const [moved, setMoved] = useState<string[]>([]);
   const [failed, setFailed] = useState(false);
   // 저장 중에 다른 칸을 누르면 받지 않는다. 색 옮기기 트랜잭션 둘이 겹치지 않게 한다
   const busy = useRef(false);
@@ -89,11 +87,11 @@ export function CategoryLookSheet({ route }: StaticScreenProps<{ id: number }>) 
     const owner = color === null ? undefined : owners.get(color);
     const message =
       owner && color !== null
-        ? render('{o}의 {c}{을/를} 옮겨 왔어요 · {o}{은/는} 이제 색이 없어요', {
-            o: owner.name,
-            c: COLOR_NAMES[color],
-          })
-        : '';
+        ? [
+            render('{o}의 {c}{을/를} 옮겨 왔어요', { o: owner.name, c: COLOR_NAMES[color] }),
+            render('{o}{은/는} 이제 색이 없어요', { o: owner.name }),
+          ]
+        : [];
     void save(db => setCategoryColor(db, category.id, color)).then(ok => ok && setMoved(message));
   };
 
@@ -120,13 +118,13 @@ export function CategoryLookSheet({ route }: StaticScreenProps<{ id: number }>) 
     // 조사는 "가"로 고정한다. 태그는 받침이 없고, 이모지는 render가 글자로 보지 않아 앞 낱말의 받침을 읽는다("💰이")
     const message =
       next === null
-        ? `아이콘을 비웠어요 · 줄 앞에는 ${leadingEmoji(category.name).emoji ?? '태그'}가 보여요`
-        : '';
+        ? ['아이콘을 비웠어요', `줄 앞에는 ${leadingEmoji(category.name).emoji ?? '태그'}가 보여요`]
+        : [];
     void save(db => setCategoryIcon(db, category.id, next)).then(ok => ok && setMoved(message));
   };
 
   // 수입은 색을 고르지 않는다는 안내가 결과 줄의 기본 문장이다(따로 두면 빈 결과 줄이 빈 띠로 남았다)
-  const status = failed ? FAILED : moved || (expense ? HINT : INCOME_HINT);
+  const status = failed ? [FAILED] : moved.length > 0 ? moved : [expense ? HINT : INCOME_HINT];
   const footer = (
     <View className='px-6 pb-3 pt-2'>
       <Button label='완료' size='lg' className='w-full' onPress={() => navigation.goBack()} />
@@ -163,9 +161,15 @@ export function CategoryLookSheet({ route }: StaticScreenProps<{ id: number }>) 
           collapsable={false}
           className='min-h-12'
         >
-          <Prose size='sm' tone={failed ? 'danger' : moved ? 'default' : 'muted'}>
-            {status}
-          </Prose>
+          {status.map(line => (
+            <Prose
+              key={line}
+              size='sm'
+              tone={failed ? 'danger' : moved.length > 0 ? 'default' : 'muted'}
+            >
+              {line}
+            </Prose>
+          ))}
         </View>
         <Stack className='gap-2'>
           <Label>아이콘</Label>
@@ -286,7 +290,7 @@ function ColorCell({
       {owner !== undefined && (
         <Text size='sm' tone='muted' className='text-center'>
           {/* 좁은 칸이라 큰 글자에서 "의료·건/강"처럼 잘렸다. 낱말은 묶고 가운뎃점 뒤에서만 줄을 바꾼다(에뮬레이터 200%) */}
-          {wrapWords(owner).replaceAll(DOT_JOINED, DOT_BREAK)}
+          {wrapWords(owner)}
         </Text>
       )}
     </Choice>

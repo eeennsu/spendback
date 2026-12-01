@@ -1,7 +1,7 @@
-import { Button, Card, Chip, Input, Label, Stack, Text } from '@eeennsu/native';
-import { useRoute } from '@react-navigation/native';
+import { Button, Card, Chip, Icon, Input, Label, Stack, Text } from '@eeennsu/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, Switch } from 'react-native-css/components';
+import { Pressable, ScrollView, Switch } from 'react-native-css/components';
 
 import {
   addCategory,
@@ -31,6 +31,7 @@ type Item = { id: number; name: string; hidden: boolean };
  */
 export function CategoriesScreen() {
   const route = useRoute();
+  const navigation = useNavigation();
   const lists = useLists();
   const tags = route.name === 'ReasonTags';
   const [type, setType] = useState<'expense' | 'income'>('expense');
@@ -56,8 +57,9 @@ export function CategoriesScreen() {
         )}
         {/* 무엇을 할 수 있는지 목록보다 먼저 말한다 */}
         <Prose size='sm' tone='muted'>
-          연필을 누르면 이름을 바꿔요. 스위치를 끈 항목은 입력에서 빠지고, 지난 기록과 회고에는
-          그대로 남아요
+          {tags
+            ? '연필을 누르면 이름을 바꿔요. 스위치를 끈 항목은 입력에서 빠지고, 지난 기록과 회고에는 그대로 남아요'
+            : `줄을 누르면 ${type === 'expense' ? '색과 아이콘을' : '아이콘을'} 골라요. 연필은 이름을 바꾸고, 스위치를 끈 항목은 입력에서 빠져요. 지난 기록과 회고에는 그대로 남아요`}
         </Prose>
         <Card className='gap-1'>
           {items.map(item => (
@@ -66,6 +68,15 @@ export function CategoriesScreen() {
               item={item}
               // 이유 태그는 앵커가 없다(색 · 아이콘을 갖지 않는다)
               look={tags ? undefined : lists.looks.get(item.id)}
+              pick={
+                tags
+                  ? undefined
+                  : {
+                      // 수입 카테고리는 색을 갖지 않는다. 숨긴 카테고리도 고를 수 있고, 버튼 이름이 줄 글을 덮으므로 숨김을 붙인다
+                      label: `${item.name} ${type === 'expense' ? '색과 아이콘' : '아이콘'} 고르기${item.hidden ? ', 숨김' : ''}`,
+                      onPress: () => navigation.navigate('CategoryLook', { id: item.id }),
+                    }
+              }
               locked={!tags && !item.hidden && visible === 1}
               taken={name => name !== item.name && names.has(name)}
               onRename={name =>
@@ -112,6 +123,7 @@ export function CategoriesScreen() {
 function EditableRow({
   item,
   look,
+  pick,
   locked,
   taken,
   onRename,
@@ -119,6 +131,8 @@ function EditableRow({
 }: {
   item: Item;
   look: AnchorLook | undefined;
+  /** 앵커 + 이름 영역을 누르면 색 · 아이콘 고르기 시트를 연다(이유 태그는 없다) */
+  pick: { label: string; onPress: () => void } | undefined;
   /** 입력에 남은 마지막 카테고리라 끌 수 없다 */
   locked: boolean;
   taken: (name: string) => boolean;
@@ -195,13 +209,30 @@ function EditableRow({
   }
   // 이모지 앵커면 보이는 이름에서 이모지를 뗀다(이모지뿐인 이름은 그대로). 이름 바꾸기 칸과 스크린 리더 이름은 전체 이름이다
   const display = look && 'emoji' in look.glyph ? leadingEmoji(item.name).rest : item.name;
-  // 동작이 둘(이름 바꾸기, 입력에 보이기)이라 줄 전체를 스위치로 만들지 않고 컨트롤마다 이름을 준다(DESIGN.md 3.7)
+  const title = (
+    <Text tone={item.hidden ? 'muted' : 'default'} className='flex-1'>
+      {item.hidden ? `${display} · 숨김` : display}
+    </Text>
+  );
+  // 동작이 셋(고르기, 이름 바꾸기, 입력에 보이기)이라 줄 전체를 하나로 만들지 않고 컨트롤마다 이름을 준다(DESIGN.md 3.7)
   return (
     <Row compact>
-      {look && <CategoryAnchor look={look} />}
-      <Text tone={item.hidden ? 'muted' : 'default'} className='flex-1'>
-        {item.hidden ? `${display} · 숨김` : display}
-      </Text>
+      {pick && look ? (
+        <Pressable
+          accessibilityRole='button'
+          accessibilityLabel={pick.label}
+          onPress={pick.onPress}
+          // 눌림 배경이 앵커에 붙지 않게 왼쪽으로 8 넓힌다
+          className='-ml-2 min-h-12 flex-1 flex-row items-center gap-3 rounded-lg pl-2 pr-2 active:bg-surface-hover'
+        >
+          <CategoryAnchor look={look} />
+          {title}
+          {/* 시트를 연다는 표지(push 줄의 chevron-right와 가른다) */}
+          <Icon name='chevron-down' tone='muted' />
+        </Pressable>
+      ) : (
+        title
+      )}
       <IconButton
         icon='pencil'
         label={`${item.name} 이름 바꾸기`}

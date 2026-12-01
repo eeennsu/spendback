@@ -61,3 +61,33 @@ export const CATEGORY_ICON_COMPONENTS: Record<CategoryIcon, IconSvg> = {
   'smartphone': Smartphone,
   'shield': Shield,
 };
+
+/** 고르기 시트에서 스크린 리더가 읽는 아이콘 이름 */
+export const ICON_NAMES: Record<CategoryIcon, string> = {
+  'utensils': '포크와 나이프',
+  'coffee': '커피',
+  'bike': '자전거',
+  'bus': '버스',
+  'shopping-bag': '쇼핑백',
+  'shopping-basket': '장바구니',
+  'building': '건물',
+  'ticket': '티켓',
+  'heart-pulse': '심장 박동',
+  'gift': '선물',
+  'tag': '태그',
+  'wallet': '지갑',
+  'piggy-bank': '돼지 저금통',
+  'car': '자동차',
+  'fuel': '주유',
+  'plane': '비행기',
+  'book': '책',
+  'dumbbell': '아령',
+  'paw-print': '발자국',
+  'baby': '아기',
+  'shirt': '셔츠',
+  'scissors': '가위',
+  'gamepad': '게임기',
+  'wine': '와인',
+  'smartphone': '스마트폰',
+  'shield': '방패',
+};

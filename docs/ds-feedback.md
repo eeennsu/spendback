@@ -14,3 +14,7 @@
 - 2026-11-29 · 내역 · 회고 상세 · 다크에서 `border`가 카드 바탕과 거의 같아 회색 차트 견본의 테두리가 보이지 않는다 · design-flow 평가
 - 2026-11-29 · 줄 앞 앵커 · DS 0.7.0 `Icon`의 `className`에 앱 색(`text-chart-2`)을 주면 tone 클래스(`text-fg`, `text-fg-muted`)와 함께 병합돼 알파벳 순서로 앱 색이 진다(jest 렌더에서 svg stroke가 tone 색). README는 Icon의 색 클래스가 svg 색으로 간다고만 적는다. 앱은 important(`text-chart-2-ink!`)로 이겼다. tone이 앱 색 토큰을 받거나, 앱 색을 주면 tone 클래스를 빼는 통로가 필요하다 · Task 5
 - 2026-11-29 · 줄 앞 앵커 · `Icon variant="soft"`가 원(`rounded-full`)뿐이고 채움이 tone의 subtle 색뿐이다. 둥근 사각 앵커와 앱 색 바탕(`bg-chart-N-subtle`)은 앱이 View로 감싸 만들었다(`src/ui/categoryAnchor.tsx`) · Task 5
+- 2026-12-02 · 색 · 아이콘 고르기 시트 · 여럿 가운데 하나를 고르는 격자 칸(radio 칸, 고른 칸의 고리)이 없어 앱이 `Choice` · `Ring`을 만들었다. Chip은 토글이라 맞지 않는다 · mobile-design-review
+- 2026-12-02 · 카테고리 설정 · Switch가 없어 RN Switch를 쓰는데 Android 기본 파랑으로 그려진다. 메인 색 재선언이 닿지 않는다 · design-flow 평가
+- 2026-12-02 · 줄 앞 앵커 · `Text`가 `allowFontScaling`을 넘기지 않아 앵커 안 이모지는 RN Text로 그렸다. `Icon`의 그림 크기도 글자 확대를 따르지 않아 글자 200%에서 앵커가 작아 보인다 · mobile-design-review
+- 2026-12-02 · 줄 앞 앵커 · base `--bg-warning-subtle`이 흰 카드와 1.04(다크 1.12), 다크 `surface-muted`가 surface와 1.13이라 옅은 면이 보이지 않는다. 앱은 warning-subtle을 재선언하고 다크 회색 앵커에 `surface-hover`를 썼다 · mobile-design-review

@@ -2,6 +2,7 @@ import { Icon } from '@eeennsu/native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { eq } from 'drizzle-orm';
 import type { ReactElement } from 'react';
+import { Dimensions } from 'react-native';
 
 import { registerGlobalCss, setColorScheme } from '../jest/css';
 import { db } from '../src/db';
@@ -9,7 +10,7 @@ import { setCategoryColor, setCategoryIcon } from '../src/db/lists';
 import { categories } from '../src/db/schema';
 import { CATEGORY_ICONS } from '../src/domain/categoryLook';
 import { CategoriesScreen } from '../src/screens/CategoriesScreen';
-import { CategoryLookSheet } from '../src/screens/CategoryLookSheet';
+import { CategoryLookSheet, iconColumns } from '../src/screens/CategoryLookSheet';
 import { CATEGORY_ICON_COMPONENTS, ICON_NAMES } from '../src/ui/categoryIcons';
 
 /**
@@ -80,7 +81,7 @@ beforeEach(async () => {
   for (const row of seed) {
     await db
       .update(categories)
-      .set({ color: row.color, icon: row.icon, hidden: row.hidden })
+      .set({ name: row.name, color: row.color, icon: row.icon, hidden: row.hidden })
       .where(eq(categories.id, row.id));
   }
 });
@@ -195,6 +196,52 @@ describe('아이콘', () => {
     expect(row.icon).toBe('bus');
   });
 
+  test('"아이콘 없음"을 고르면 줄 앞에 무엇이 보일지 결과 줄이 말한다(태그 또는 이름 앞 이모지)', async () => {
+    await mount(sheet(DELIVERY));
+    await fireEvent.press(await screen.findByRole('radio', { name: '아이콘 없음' }));
+    expect(
+      await within(screen.getByTestId('look-status')).findByText(
+        '아이콘을 비웠어요 · 줄 앞에는 태그가 보여요',
+      ),
+    ).toBeOnTheScreen();
+    // 다른 아이콘을 고르면 결과 줄은 안내로 돌아간다
+    await fireEvent.press(screen.getByRole('radio', { name: ICON_NAMES.bus }));
+    expect(await screen.findByText(/다른 카테고리가 쓰는 색을 고르면/)).toBeOnTheScreen();
+    await act(() => screen.unmount());
+
+    await db.update(categories).set({ name: '💰 개인 용돈' }).where(eq(categories.id, DELIVERY));
+    await mount(sheet(DELIVERY));
+    await fireEvent.press(await screen.findByRole('radio', { name: '아이콘 없음' }));
+    expect(
+      await within(screen.getByTestId('look-status')).findByText(
+        '아이콘을 비웠어요 · 줄 앞에는 💰가 보여요',
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  describe('큰 글자', () => {
+    const jestWindow = Dimensions.get('window');
+    afterEach(() => Dimensions.set({ window: jestWindow }));
+
+    test('"없음" 칸이 잘리지 않게 글자 배율이 크면 열을 줄인다(393dp 100%는 7열)', () => {
+      expect(iconColumns(393, 1)).toBe(7);
+      expect(iconColumns(393, 1.3)).toBe(7);
+      expect(iconColumns(360, 1)).toBe(7);
+      expect(iconColumns(393, 2)).toBe(5);
+      expect(iconColumns(360, 2)).toBe(4);
+    });
+
+    test('393dp 200%에서는 아이콘 격자가 5열이다', async () => {
+      Dimensions.set({ window: { ...jestWindow, width: 393, fontScale: 2 } });
+      await mount(sheet(DELIVERY));
+
+      expect(await screen.findByRole('radio', { name: '아이콘 없음' })).toBeOnTheScreen();
+      const rows = screen.getAllByTestId('icon-row');
+      expect(rows).toHaveLength(Math.ceil((CATEGORY_ICONS.length + 1) / 5));
+      expect(within(rows[0]).getAllByRole('radio')).toHaveLength(5);
+    });
+  });
+
   test('저장하지 못하면 한 줄로 알리고 고르기 전 아이콘이 그대로다', async () => {
     silenced = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     jest.mocked(setCategoryIcon).mockRejectedValueOnce(new Error('disk I/O error'));
@@ -226,11 +273,15 @@ describe('수입 · 이유 태그', () => {
     const [salary] = await db.select().from(categories).where(eq(categories.name, '급여'));
     await mount(sheet(salary.id));
 
+    // 안내문이 결과 줄(live region)의 기본 문장이다. 따로 두면 빈 결과 줄이 안내문과 "아이콘" 사이에 빈 띠를 남겼다
     expect(
-      await screen.findByText(
+      await within(screen.getByTestId('look-status')).findByText(
         '수입 카테고리는 색을 고르지 않아요. 차트에서는 순서대로 색이 붙어요',
       ),
     ).toBeOnTheScreen();
+    expect(
+      screen.getAllByText('수입 카테고리는 색을 고르지 않아요. 차트에서는 순서대로 색이 붙어요'),
+    ).toHaveLength(1);
     expect(screen.queryByRole('radio', { name: '색 없음' })).toBeNull();
     expect(screen.getAllByRole('radio')).toHaveLength(CATEGORY_ICONS.length + 1);
     expect(screen.getByRole('radio', { name: ICON_NAMES.wallet })).toBeChecked();

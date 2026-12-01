@@ -1,6 +1,7 @@
 import { Button, Icon, Label, Stack, Text, cn } from '@eeennsu/native';
 import { type StaticScreenProps, useNavigation } from '@react-navigation/native';
 import { type ReactElement, type ReactNode, useRef, useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { Pressable, ScrollView, View } from 'react-native-css/components';
 
 import type { Db } from '../db';
@@ -14,6 +15,7 @@ import {
   type CategoryIcon,
   colorOwners,
 } from '../domain/categoryLook';
+import { leadingEmoji } from '../domain/entry';
 import { render } from '../retro/render';
 import { mutate } from '../state/data';
 import { useLists } from '../state/lists';
@@ -29,14 +31,31 @@ const FAILED = '저장하지 못했어요. 다시 눌러 주세요';
 const DOT_JOINED = `·${String.fromCharCode(0x2060)}`;
 const DOT_BREAK = `·${String.fromCharCode(0x200b)}`;
 
+/** 시트 좌우 여백(px-6, global.css 밀도로 20씩) */
+const SHEET_PADDING = 40;
+/** 고리(테두리 2 + 안쪽 여백 4, 양쪽)와 여유 4 */
+const RING_EXTRA = 16;
+/** "없음"(sm 13 두 글자)의 글자 폭 어림 */
+const NONE_TEXT_WIDTH = 26;
+
+/**
+ * 아이콘 격자 열 수. 7열이 기본이고, 글자 배율이 커서 "없음" 칸(글자 + 고리)이 칸 폭을 넘으면 줄인다(4열까지).
+ * 7열 칸은 393dp에서 약 50이라 200%에서 "없음"이 "없"까지만 보였다(평가 1회차). 393dp는 130%까지 7열, 200%는 5열이다
+ */
+export function iconColumns(width: number, fontScale: number) {
+  const fit = Math.floor((width - SHEET_PADDING) / (NONE_TEXT_WIDTH * fontScale + RING_EXTRA));
+  return Math.max(4, Math.min(7, fit));
+}
+
 /**
  * 카테고리 색 · 아이콘 고르기 시트(PRD 4.2, docs/DESIGN.md 4.4). 카테고리 설정의 줄(앵커 + 이름)로 연다.
- * 색 4x2 격자 → 결과 줄 → 아이콘 7열 격자이고, 고르면 바로 저장한다("완료"는 닫기만 한다).
+ * 색 4x2 격자 → 결과 줄 → 아이콘 7열 격자(큰 글자에서는 줄어든다)이고, 고르면 바로 저장한다("완료"는 닫기만 한다).
  * 화면 값은 DB에서 다시 읽은 것이라 저장이 실패하면 고르기 전 값이 그대로 남는다
  */
 export function CategoryLookSheet({ route }: StaticScreenProps<{ id: number }>) {
   const navigation = useNavigation();
   const lists = useLists();
+  const { width, fontScale } = useWindowDimensions();
   const [moved, setMoved] = useState('');
   const [failed, setFailed] = useState(false);
   // 저장 중에 다른 칸을 누르면 받지 않는다. 색 옮기기 트랜잭션 둘이 겹치지 않게 한다
@@ -96,10 +115,18 @@ export function CategoryLookSheet({ route }: StaticScreenProps<{ id: number }>) 
   };
 
   const pickIcon = (next: CategoryIcon | null) => {
-    if (next !== icon) void save(db => setCategoryIcon(db, category.id, next));
+    if (next === icon) return;
+    // 아이콘을 비우면 줄 앞 앵커가 이름 앞 이모지나 태그로 바뀐다. "없음" 칸은 글자뿐이라 결과를 여기서 말한다
+    // 조사는 "가"로 고정한다. 태그는 받침이 없고, 이모지는 render가 글자로 보지 않아 앞 낱말의 받침을 읽는다("💰이")
+    const message =
+      next === null
+        ? `아이콘을 비웠어요 · 줄 앞에는 ${leadingEmoji(category.name).emoji ?? '태그'}가 보여요`
+        : '';
+    void save(db => setCategoryIcon(db, category.id, next)).then(ok => ok && setMoved(message));
   };
 
-  const status = failed ? FAILED : expense ? moved || HINT : '';
+  // 수입은 색을 고르지 않는다는 안내가 결과 줄의 기본 문장이다(따로 두면 빈 결과 줄이 빈 띠로 남았다)
+  const status = failed ? FAILED : moved || (expense ? HINT : INCOME_HINT);
   const footer = (
     <View className='px-6 pb-3 pt-2'>
       <Button label='완료' size='lg' className='w-full' onPress={() => navigation.goBack()} />
@@ -109,7 +136,7 @@ export function CategoryLookSheet({ route }: StaticScreenProps<{ id: number }>) 
   return (
     <Sheet title={category.name} onClose={() => navigation.goBack()} footer={footer}>
       <ScrollView className='shrink grow-0' contentContainerClassName='gap-3 px-6 pb-3 pt-1'>
-        {expense ? (
+        {expense && (
           <Stack className='gap-2'>
             <Label>색</Label>
             <Grid
@@ -125,10 +152,6 @@ export function CategoryLookSheet({ route }: StaticScreenProps<{ id: number }>) 
               )}
             />
           </Stack>
-        ) : (
-          <Prose size='sm' tone='muted'>
-            {INCOME_HINT}
-          </Prose>
         )}
         {/*
           결과 줄. live region은 늘 있는 View에서 글자만 바꿔야 스크린 리더가 읽는다(DESIGN.md 3.7). 최소 높이를 잡아
@@ -140,16 +163,15 @@ export function CategoryLookSheet({ route }: StaticScreenProps<{ id: number }>) 
           collapsable={false}
           className='min-h-12'
         >
-          {status !== '' && (
-            <Prose size='sm' tone={failed ? 'danger' : moved ? 'default' : 'muted'}>
-              {status}
-            </Prose>
-          )}
+          <Prose size='sm' tone={failed ? 'danger' : moved ? 'default' : 'muted'}>
+            {status}
+          </Prose>
         </View>
         <Stack className='gap-2'>
           <Label>아이콘</Label>
           <Grid
-            columns={7}
+            columns={iconColumns(width, fontScale)}
+            rowTestID='icon-row'
             items={[...CATEGORY_ICONS, null]}
             cell={item => (
               <IconCell
@@ -171,17 +193,19 @@ function Grid<T>({
   columns,
   items,
   cell,
+  rowTestID,
 }: {
   columns: number;
   items: T[];
   cell: (item: T) => ReactElement;
+  rowTestID?: string;
 }) {
   const rows: T[][] = [];
   for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
   return (
     <Stack className='gap-1'>
       {rows.map((row, r) => (
-        <Stack key={r} direction='row'>
+        <View key={r} testID={rowTestID} className='flex-row'>
           {row.map((item, i) => (
             <View key={i} className='flex-1'>
               {cell(item)}
@@ -190,7 +214,7 @@ function Grid<T>({
           {Array.from({ length: columns - row.length }, (_, i) => (
             <View key={`empty-${i}`} className='flex-1' />
           ))}
-        </Stack>
+        </View>
       ))}
     </Stack>
   );
@@ -285,7 +309,8 @@ function IconCell({
     <Choice label={icon ? ICON_NAMES[icon] : '아이콘 없음'} checked={checked} onPress={onPress}>
       <Ring on={checked}>
         {icon === null ? (
-          <View className='h-8 min-w-8 items-center justify-center'>
+          // 큰 글자에서 글자 높이가 28을 넘어 위아래가 잘리지 않게 최소 높이로 둔다
+          <View className='min-h-8 min-w-8 items-center justify-center'>
             <Text size='sm' tone={checked ? 'default' : 'muted'}>
               없음
             </Text>

@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 
 import { registerGlobalCss, setColorScheme } from '../jest/css';
 import { db } from '../src/db';
-import { setCategoryColor } from '../src/db/lists';
+import { setCategoryColor, setCategoryIcon } from '../src/db/lists';
 import { categories } from '../src/db/schema';
 import { CATEGORY_ICONS } from '../src/domain/categoryLook';
 import { CategoriesScreen } from '../src/screens/CategoriesScreen';
@@ -25,7 +25,11 @@ jest.mock('../src/db', () => {
 // 쓰기 실패를 흉내 낼 수 있게 감싼다. 평소에는 실제 함수를 부른다
 jest.mock('../src/db/lists', () => {
   const actual = jest.requireActual('../src/db/lists');
-  return { ...actual, setCategoryColor: jest.fn(actual.setCategoryColor) };
+  return {
+    ...actual,
+    setCategoryColor: jest.fn(actual.setCategoryColor),
+    setCategoryIcon: jest.fn(actual.setCategoryIcon),
+  };
 });
 
 const mockNavigation = { navigate: jest.fn(), goBack: jest.fn(), setOptions: jest.fn() };
@@ -81,6 +85,13 @@ beforeEach(async () => {
   }
 });
 
+// 저장 실패 테스트가 잠재운 console.error를 되돌린다. restoreAllMocks는 Jest 29에서 위 jest.fn(실제 함수)까지 비워 쓰지 않는다
+let silenced: ReturnType<typeof jest.spyOn> | undefined;
+afterEach(() => {
+  silenced?.mockRestore();
+  silenced = undefined;
+});
+
 describe('색', () => {
   test('7색과 "색 없음"이 있고, 색마다 지금 주인이 보인다. 숨긴 주인은 "생활 · 숨김"이다', async () => {
     await db.update(categories).set({ hidden: true }).where(eq(categories.name, '생활'));
@@ -134,7 +145,7 @@ describe('색', () => {
   });
 
   test('저장하지 못하면 한 줄로 알리고 고르기 전 값이 그대로다', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    silenced = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     jest.mocked(setCategoryColor).mockRejectedValueOnce(new Error('disk I/O error'));
     await mount(
       <>
@@ -182,6 +193,31 @@ describe('아이콘', () => {
     expect(paths(rowAnchor('배달'))).toEqual(bus);
     const [row] = await db.select().from(categories).where(eq(categories.id, DELIVERY));
     expect(row.icon).toBe('bus');
+  });
+
+  test('저장하지 못하면 한 줄로 알리고 고르기 전 아이콘이 그대로다', async () => {
+    silenced = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    jest.mocked(setCategoryIcon).mockRejectedValueOnce(new Error('disk I/O error'));
+    await mount(
+      <>
+        <CategoriesScreen />
+        {sheet(DELIVERY)}
+      </>,
+    );
+    const before = paths(rowAnchor('배달'));
+
+    await fireEvent.press(await screen.findByRole('radio', { name: ICON_NAMES.bus }));
+
+    expect(
+      await within(screen.getByTestId('look-status')).findByText(
+        '저장하지 못했어요. 다시 눌러 주세요',
+      ),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: ICON_NAMES.bike })).toBeChecked();
+    expect(screen.getByRole('radio', { name: ICON_NAMES.bus })).not.toBeChecked();
+    expect(paths(rowAnchor('배달'))).toEqual(before);
+    const [row] = await db.select().from(categories).where(eq(categories.id, DELIVERY));
+    expect(row.icon).toBe('bike');
   });
 });
 

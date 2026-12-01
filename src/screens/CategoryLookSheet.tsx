@@ -25,6 +25,9 @@ import { Sheet } from '../ui/sheet';
 const HINT = '다른 카테고리가 쓰는 색을 고르면 그 색을 옮겨 오고, 그 카테고리는 색이 비어요';
 const INCOME_HINT = '수입 카테고리는 색을 고르지 않아요. 차트에서는 순서대로 색이 붙어요';
 const FAILED = '저장하지 못했어요. 다시 눌러 주세요';
+/** 가운뎃점 + WORD JOINER(U+2060, wrapWords가 넣는다)를 가운뎃점 + ZERO WIDTH SPACE(U+200B)로 바꿔 그 자리에서만 줄을 바꾼다 */
+const DOT_JOINED = `·${String.fromCharCode(0x2060)}`;
+const DOT_BREAK = `·${String.fromCharCode(0x200b)}`;
 
 /**
  * 카테고리 색 · 아이콘 고르기 시트(PRD 4.2, docs/DESIGN.md 4.4). 카테고리 설정의 줄(앵커 + 이름)로 연다.
@@ -135,7 +138,7 @@ export function CategoryLookSheet({ route }: StaticScreenProps<{ id: number }>) 
           testID='look-status'
           accessibilityLiveRegion='polite'
           collapsable={false}
-          className={expense ? 'min-h-12' : undefined}
+          className='min-h-12'
         >
           {status !== '' && (
             <Prose size='sm' tone={failed ? 'danger' : moved ? 'default' : 'muted'}>
@@ -259,7 +262,7 @@ function ColorCell({
       {owner !== undefined && (
         <Text size='sm' tone='muted' className='text-center'>
           {/* 좁은 칸이라 큰 글자에서 "의료·건/강"처럼 잘렸다. 낱말은 묶고 가운뎃점 뒤에서만 줄을 바꾼다(에뮬레이터 200%) */}
-          {wrapWords(owner).replaceAll('·⁠', '·​')}
+          {wrapWords(owner).replaceAll(DOT_JOINED, DOT_BREAK)}
         </Text>
       )}
     </Choice>

@@ -147,7 +147,8 @@
  * 이름은 그대로라 화면 코드와 간격 키(docs/DESIGN.md 3.3)는 바뀌지 않는다. 누름 영역을 정하는 12(48px) 이상과 1 · 2는
  * 그대로 둔다. 줄 높이는 base가 배수로 다시 내므로 글자 크기를 따라 준다.
  * 이 값을 바꾸면 값을 어림해 둔 곳도 같이 고친다: BudgetScreen의 ROW_FIXED 등, CategoryLookSheet의 SHEET_PADDING ·
- * NONE_TEXT_WIDTH, charts.tsx percentWidth의 % 열 폭 경계
+ * NONE_TEXT_WIDTH, charts.tsx percentWidth의 % 열 폭 경계와
+ * amountWidth의 금액 칸 폭 표
  */
 @theme {
   --spacing-3: 11px;

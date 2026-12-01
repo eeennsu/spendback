@@ -32,7 +32,7 @@ import { isStale } from '../retro/stale';
 import { useQuery, useToday } from '../state/data';
 import { useLists } from '../state/lists';
 import { type Generation, modelFor, useGeneration } from '../state/retro';
-import { DailyBars, Donut, type Slice, Swatch, percentWidth } from '../ui/charts';
+import { DailyBars, Donut, type Slice, Swatch, amountWidth, percentWidth } from '../ui/charts';
 import { HeaderAction } from '../ui/chrome';
 import { Row, ScreenScroll, Section } from '../ui/layout';
 import { Prose, wrapWords } from '../ui/prose';
@@ -169,6 +169,7 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
     );
   const colorOf = (id: number) => asColor(lists.categories.find(c => c.id === id)?.color ?? null);
   // 묶을 카테고리가 하나뿐이면 "그 외 1개"로 묶어도 줄 수가 같아, 자기 이름·색의 여섯 번째 조각으로 그린다
+  // 회고 문장 입력의 상위 개수(retro/keys.ts TOP_CATEGORIES = 5)와는 따로 센다
   const topCount = facts.categories.length === 6 ? 6 : 5;
   const top = facts.categories.slice(0, topCount);
   const others = facts.categories.slice(topCount);
@@ -187,6 +188,11 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
   ];
   const percents = slices.map(s =>
     facts.variable > 0 ? formatPercent(s.amount, facts.variable) : '0%',
+  );
+  // 표의 모든 줄이 같은 금액 칸 폭을 써야 % 열의 오른쪽 끝이 줄마다 같다(큰 글자에서 금액이 최소 폭을 넘는다)
+  const amountClass = amountWidth(
+    slices.map(s => formatWon(s.amount)),
+    fontScale,
   );
   const length = Number(period.end.slice(8));
   const days = Array.from({ length }, (_, i) => {
@@ -295,7 +301,9 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
                   {percents[i]}
                 </Text>
                 {/* 금액 칸도 폭을 잡아 자릿수가 달라도 % 열이 밀리지 않는다(6차 024) */}
-                <Text className='min-w-24 text-right tabular-nums'>{formatWon(slice.amount)}</Text>
+                <Text className={cn(amountClass, 'text-right tabular-nums')}>
+                  {formatWon(slice.amount)}
+                </Text>
               </Row>
             ))}
           </View>

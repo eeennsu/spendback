@@ -36,7 +36,7 @@ import {
   useHistoryFilter,
   viewedMonth,
 } from '../state/ui';
-import { Donut, Swatch, percentWidth } from '../ui/charts';
+import { Donut, Swatch, amountWidth, percentWidth } from '../ui/charts';
 import { IconButton } from '../ui/chrome';
 import { Empty, MoneyRow, Row, Section } from '../ui/layout';
 import { Prose } from '../ui/prose';
@@ -415,6 +415,11 @@ function CategoryShare({
     ids: [c.categoryId],
   }));
   const percents = slices.map(slice => formatPercent(slice.amount, total));
+  // 표의 모든 줄이 같은 금액 칸 폭을 써야 % 열의 오른쪽 끝이 줄마다 같다(큰 글자에서 금액이 최소 폭을 넘는다)
+  const amountClass = amountWidth(
+    slices.map(slice => formatWon(slice.amount)),
+    fontScale,
+  );
   return (
     // 칩과 카드 사이를 목록의 첫 날짜 머리만큼 띄운다
     <View className='pt-2'>
@@ -445,7 +450,9 @@ function CategoryShare({
               >
                 {percents[i]}
               </Text>
-              <Text className='min-w-24 text-right tabular-nums'>{formatWon(slice.amount)}</Text>
+              <Text className={cn(amountClass, 'text-right tabular-nums')}>
+                {formatWon(slice.amount)}
+              </Text>
             </Row>
           ))}
         </View>

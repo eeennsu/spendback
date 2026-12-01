@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 
 import { registerGlobalCss } from '../jest/css';
-import { Donut, Swatch, labelWidth, percentWidth } from '../src/ui/charts';
+import { Donut, Swatch, amountWidth, labelWidth, percentWidth } from '../src/ui/charts';
 
 // 차트는 스크린 리더에서 숨겨 두어 숨긴 요소까지 찾는다
 const HIDDEN = { includeHiddenElements: true };
@@ -134,5 +134,44 @@ describe('percentWidth', () => {
   test.each([1, 1.15, 1.3, 1.5, 1.7, 2])('글자 %s배에서 "100%%"가 열에 든다', fontScale => {
     const column = { 'w-12': 48, 'w-16': 64, 'w-20': 80 }[percentWidth(fontScale)];
     expect(13 * 2.7 * fontScale).toBeLessThanOrEqual(column);
+  });
+});
+
+describe('amountWidth', () => {
+  const widths = {
+    'min-w-24': 96,
+    'min-w-32': 128,
+    'min-w-40': 160,
+    'min-w-48': 192,
+    'min-w-64': 256,
+    'min-w-80': 320,
+    'min-w-96': 384,
+  };
+
+  test('글자 100%에서는 지금과 같은 min-w-24다', () => {
+    expect(amountWidth(['95,250원', '300,000원', '1,200,000원'], 1)).toBe('min-w-24');
+    expect(amountWidth(['0원'], 1)).toBe('min-w-24');
+    expect(amountWidth([], 1)).toBe('min-w-24');
+  });
+
+  test('글자 200%에서는 가장 긴 금액이 드는 가장 작은 폭이다', () => {
+    expect(amountWidth(['95,250원'], 2)).toBe('min-w-40');
+    expect(amountWidth(['300,000원'], 2)).toBe('min-w-40');
+    expect(amountWidth(['1,200,000원'], 2)).toBe('min-w-48');
+  });
+
+  test('한 표의 줄은 금액 자릿수가 달라도 같은 폭을 쓴다', () => {
+    const table = ['1,200,000원', '95,250원', '300,000원', '0원'];
+    for (const fontScale of [1, 1.3, 2]) {
+      expect(new Set(table.map(() => amountWidth(table, fontScale))).size).toBe(1);
+    }
+  });
+
+  // 숫자 0.6em, 쉼표 0.3em, "원" 1em로 넉넉히 잡은 md 15px(global.css 밀도) 폭이 고른 클래스에 든다
+  test.each([1, 1.3, 1.7, 2])('글자 %s배에서 금액이 고른 폭에 든다', fontScale => {
+    for (const text of ['95,250원', '300,000원', '1,200,000원']) {
+      const em = [...text].reduce((n, c) => n + (c === '원' ? 1 : /[0-9]/.test(c) ? 0.6 : 0.3), 0);
+      expect(em * 15 * fontScale).toBeLessThanOrEqual(widths[amountWidth([text], fontScale)]);
+    }
   });
 });

@@ -173,6 +173,32 @@ export const labelWidth = (text: string) => text.length * LABEL_FONT * 0.75;
 export const percentWidth = (fontScale: number) =>
   fontScale >= 1.7 ? 'w-20' : fontScale >= 1.3 ? 'w-16' : 'w-12';
 
+// 클래스는 Tailwind가 만들도록 글자 그대로 적는다. 폭은 DS 간격 키 × 4px(24 · 32 · 40 · 48 · 64 · 80 · 96)
+const AMOUNT_WIDTHS = [
+  ['min-w-24', 96],
+  ['min-w-32', 128],
+  ['min-w-40', 160],
+  ['min-w-48', 192],
+  ['min-w-64', 256],
+  ['min-w-80', 320],
+  ['min-w-96', 384],
+] as const;
+/** 금액 글자 md 15px(global.css 밀도). 숫자 0.6em · 쉼표 0.3em · "원" 1em로 넉넉히 잡는다 */
+const AMOUNT_FONT = 15;
+const amountEm = (text: string) =>
+  [...text].reduce((n, c) => n + (c === '원' ? 1 : /[0-9]/.test(c) ? 0.6 : 0.3), 0);
+
+/**
+ * 표의 금액 칸 폭 클래스. 한 표의 모든 줄이 같은 클래스를 써야 % 열의 오른쪽 끝이 줄마다 같다. 금액이 최소 폭을 넘으면 칸이
+ * 글자만큼 늘어 자릿수마다 폭이 달라지고 왼쪽 % 칸이 밀렸다(200%). 그 표의 가장 긴 금액이 글자 배율에서 드는 가장 작은
+ * 최소 폭이다. 어림이 모자라도 글자가 잘리지 않게 `w`가 아니라 `min-w`다. md 크기나 간격 키를 바꾸면 다시 잰다(global.css)
+ */
+export function amountWidth(amounts: string[], fontScale: number) {
+  const px = Math.max(0, ...amounts.map(amountEm)) * AMOUNT_FONT * fontScale;
+  return (AMOUNT_WIDTHS.find(([, width]) => px <= width) ??
+    AMOUNT_WIDTHS[AMOUNT_WIDTHS.length - 1])[0];
+}
+
 /**
  * % 글자 자리. 각도 순서로 놓으며, 앞서 놓은 글자 상자와 겹치면 반지름 방향으로 글자 높이만큼 바깥으로 민다. 상자는 유한하고
  * 밀수록 어떤 상자와도 멀어져 끝에는 겹치지 않는 자리가 있다. 작은 조각이 여러 개 이어져도 겹치지 않는다. y는 글자 가운데다

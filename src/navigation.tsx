@@ -6,6 +6,7 @@ import { BackupScreen } from './screens/BackupScreen';
 import { BudgetScreen } from './screens/BudgetScreen';
 import { CardsScreen } from './screens/CardsScreen';
 import { CategoriesScreen } from './screens/CategoriesScreen';
+import { CategoryLookSheet } from './screens/CategoryLookSheet';
 import { EntrySheet } from './screens/EntrySheet';
 import { FixedCostEditScreen } from './screens/FixedCostEditScreen';
 import { FixedCostsScreen } from './screens/FixedCostsScreen';
@@ -21,7 +22,7 @@ import { StackHeader, TabBar, TabHeader } from './ui/chrome';
 
 /**
  * 화면 구조(docs/DESIGN.md 4.1 Nav Read). 탭은 홈·내역·회고·설정 4개이고, 탭에서 들어가는 하위 화면은 모두 루트 스택에
- * 두어 탭 바를 덮는다. 입력과 내역 필터는 바텀 시트다(투명 모달 + src/ui/sheet.tsx)
+ * 두어 탭 바를 덮는다. 입력, 내역 필터, 카테고리 색·아이콘 고르기는 바텀 시트다(투명 모달 + src/ui/sheet.tsx)
  */
 const Tabs = createBottomTabNavigator({
   tabBar: props => <TabBar {...props} />,
@@ -66,6 +67,7 @@ const RootStack = createNativeStackNavigator({
       screens: {
         Entry: { screen: EntrySheet },
         HistoryFilter: { screen: HistoryFilterSheet },
+        CategoryLook: { screen: CategoryLookSheet },
       },
     },
   },

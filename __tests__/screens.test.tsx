@@ -1,15 +1,23 @@
 import { usePreventRemove } from '@react-navigation/native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { eq, ne } from 'drizzle-orm';
+import { eq, inArray, ne } from 'drizzle-orm';
 import { type ReactElement, type ReactNode, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Dimensions, Platform, StyleSheet } from 'react-native';
 
 import { registerGlobalCss } from '../jest/css';
 import { db } from '../src/db';
 import { setBudget } from '../src/db/budgets';
-import { addFixedCost, addInstallment, renameCategory } from '../src/db/lists';
+import {
+  addCategory,
+  addFixedCost,
+  addInstallment,
+  renameCategory,
+  setCategoryHidden,
+  setCategoryIcon,
+} from '../src/db/lists';
 import { budgets, categories, fixedCosts, transactions } from '../src/db/schema';
 import { type TransactionInput, addTransaction } from '../src/db/transactions';
+import { BudgetScreen, stackBudgetRow } from '../src/screens/BudgetScreen';
 import { CategoriesScreen } from '../src/screens/CategoriesScreen';
 import { EntrySheet } from '../src/screens/EntrySheet';
 import { FixedCostsScreen } from '../src/screens/FixedCostsScreen';
@@ -18,6 +26,7 @@ import { HomeScreen } from '../src/screens/HomeScreen';
 import { TaggingScreen } from '../src/screens/TaggingScreen';
 import { mutate } from '../src/state/data';
 import { useHistoryFilter } from '../src/state/ui';
+import { keepWords } from '../src/ui/prose';
 
 /**
  * 홈, 입력 시트, 내역(docs/DESIGN.md 4.2~4.4). 앱과 같은 drizzle 드라이버를 Node 내장 SQLite로 잇고(jest/db.ts),
@@ -59,6 +68,10 @@ const BRAND_HOVER = '#0c5e4e';
 /** 글자 빨강은 채움 빨강과 다른 변수다 — 회색 canvas 위에서도 4.5:1(DS 스펙 R26 fg.danger) */
 const FG_DANGER = '#c10007';
 const FG_WARNING = '#973c00';
+
+// 줄 앞 앵커는 스크린 리더에서 숨겨 두어 숨긴 요소까지 찾는다
+const HIDDEN = { includeHiddenElements: true };
+const ANCHOR = 'category-anchor';
 
 const expense = (overrides: Partial<TransactionInput>): TransactionInput => ({
   type: 'expense',
@@ -122,18 +135,45 @@ async function fixedItem() {
 }
 
 describe('홈', () => {
-  test('최근 지출 줄은 내역과 같이 이모지를 왼쪽 칸에 떼고 제목과 금액을 한 줄에 둔다', async () => {
+  test('최근 지출 줄은 내역과 같이 아이콘 없는 카테고리의 이모지를 앵커로 떼고 제목과 금액을 한 줄에 둔다', async () => {
     await renameCategory(db, 2, '💰 개인 용돈');
+    await setCategoryIcon(db, 2, null);
     try {
       await addTransaction(db, expense({ memo: '햄버거', categoryId: 2 }));
       await mount(<HomeScreen />);
 
       const row = await screen.findByRole('button', { name: '햄버거, 개인 용돈 · 오늘, 9,500원' });
-      expect(within(row).getByText('💰')).toBeOnTheScreen();
+      expect(within(within(row).getByTestId(ANCHOR, HIDDEN)).getByText('💰', HIDDEN)).toBeTruthy();
       expect(within(row).getByText('개인 용돈 · 오늘')).toBeOnTheScreen();
     } finally {
       await renameCategory(db, 2, '카페·간식');
+      await setCategoryIcon(db, 2, 'coffee');
     }
+  });
+
+  test('카테고리 예산과 최근 지출 줄 앞에 앵커가 있고, 할 일 줄 앞은 같은 둥근 사각이다', async () => {
+    await setBudget(db, '2026-09', 1200000, [{ categoryId: 1, amount: 100000 }]);
+    await fixedItem();
+    await addTransaction(db, expense({ amount: 90000, memo: '점심 순대국' }));
+    await mount(<HomeScreen />);
+
+    const recent = await screen.findByRole('button', {
+      name: '점심 순대국, 식비 · 오늘, 90,000원',
+    });
+    expect(within(recent).getByTestId(ANCHOR, HIDDEN)).toBeTruthy();
+    // 카테고리 예산 한 줄 + 최근 지출 한 줄
+    expect(screen.getAllByTestId(ANCHOR, HIDDEN)).toHaveLength(2);
+    // 고정비 줄의 앵커는 원이 아니라 카테고리 앵커와 같은 둥근 사각이다
+    const fixed = screen.getByRole('button', { name: /^휴대폰 요금 기록/ });
+    expect(within(fixed).getByTestId('todo-anchor', HIDDEN)).toHaveStyle({
+      width: 28,
+      height: 28,
+      borderRadius: 12,
+    });
+    // 예산 막대는 카테고리 색이 아니라 상태색이다(90%부터 warning)
+    const [fill] = screen.getByRole('progressbar', { name: '식비 예산 사용률' }).children;
+    if (typeof fill === 'string') throw new Error('막대가 없다');
+    expect(fill).toHaveStyle({ backgroundColor: FG_WARNING });
   });
 
   test('남은 예산, 미기록 고정비, 초과한 카테고리, 최근 지출, 기록 버튼을 보여 준다', async () => {
@@ -190,6 +230,20 @@ describe('홈', () => {
       backgroundColor: BRAND_HOVER,
       opacity: 1,
     });
+  });
+
+  test('카테고리 예산의 금액 분수는 Android에서 "원"이 금액과 떨어져 줄을 바꾸지 않는다', async () => {
+    // Android RN Text는 숫자와 한글 사이에서도 줄을 바꿔 큰 글자에서 "원"이 혼자 내려갔다(평가 1회차)
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await setBudget(db, '2026-09', 1200000, [{ categoryId: 3, amount: 120000 }]);
+      await addTransaction(db, expense({ amount: 83600, categoryId: 3 }));
+      await mount(<HomeScreen />);
+
+      expect(await screen.findByText(keepWords('83,600 / 120,000원'))).toBeOnTheScreen();
+    } finally {
+      os.restore();
+    }
   });
 
   test('카테고리 예산은 사용률을 큰 숫자로 쓰고, 90%부터 warning, 넘으면 danger다', async () => {
@@ -259,6 +313,20 @@ describe('홈', () => {
     jest.setSystemTime(new Date('2026-09-24T12:00:00'));
   });
 
+  test('이유·만족도 줄의 제목과 건수는 폭이 모자라면 줄을 바꿔 꺾쇠 자리를 넘지 않는다', async () => {
+    // 글자 200%에서 "89건"의 "건"이 꺾쇠와 겹쳤다(평가 2회차)
+    jest.setSystemTime(new Date('2026-10-05T12:00:00'));
+    try {
+      await addTransaction(db, expense({ date: '2026-10-02' }));
+      await mount(<HomeScreen />);
+
+      const count = await screen.findByText('1건');
+      expect(count.parent).toHaveStyle({ flexWrap: 'wrap' });
+    } finally {
+      jest.setSystemTime(new Date('2026-09-24T12:00:00'));
+    }
+  });
+
   test('첫 실행에는 예산을 정하라는 안내와 동작이 있다', async () => {
     await mount(<HomeScreen />);
 
@@ -274,6 +342,18 @@ describe('이유·만족도 고르기', () => {
   // 몰아 고르기는 10월부터이고 오늘 뒤의 지출은 묻지 않아, 이 묶음의 오늘은 10월이다
   beforeEach(() => jest.setSystemTime(new Date('2026-10-05T12:00:00')));
   afterEach(() => jest.setSystemTime(new Date('2026-09-24T12:00:00')));
+
+  test('줄의 아랫줄은 Android에서 낱말 사이에서만 줄을 바꾼다("이유 습/관"으로 꺾이지 않는다)', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await addTransaction(db, expense({ date: '2026-10-03', memo: '점심', reasonTagId: 1 }));
+      await mount(<TaggingScreen />);
+
+      expect(await screen.findByText(keepWords('식비 · 10월 3일 · 이유 필요'))).toBeOnTheScreen();
+    } finally {
+      os.restore();
+    }
+  });
 
   test('여러 지출을 골라 고른 값만 한 번에 붙이고, 둘 다 채운 지출은 목록에서 빠진다', async () => {
     const coffee = await addTransaction(db, expense({ date: '2026-10-02', memo: '커피' }));
@@ -331,6 +411,14 @@ describe('이유·만족도 고르기', () => {
 
     expect(await screen.findByText('고를 지출이 없어요')).toBeOnTheScreen();
     expect(screen.getByText('1건에 적용했어요')).toBeOnTheScreen();
+  });
+
+  test('줄마다 체크박스 다음에 카테고리 앵커가 있다', async () => {
+    await addTransaction(db, expense({ date: '2026-10-02', memo: '커피' }));
+    await mount(<TaggingScreen />);
+
+    const row = await screen.findByRole('checkbox', { name: /^커피/ });
+    expect(within(row).getByTestId(ANCHOR, HIDDEN)).toBeTruthy();
   });
 
   test('고를 지출이 없으면 빈 상태다', async () => {
@@ -415,6 +503,13 @@ describe('입력 시트', () => {
       { type: 'expense', amount: 9500, categoryId: 1, date: '2026-09-24', paymentMethod: null },
     ]);
     expect(mockNavigation.goBack).toHaveBeenCalled();
+  });
+
+  test('카테고리 칩에는 앵커가 없다', async () => {
+    await mount(entry());
+
+    expect(await screen.findByRole('button', { name: '식비' })).toBeOnTheScreen();
+    expect(screen.queryAllByTestId(ANCHOR, HIDDEN)).toHaveLength(0);
   });
 
   test('메모는 접힘 밖에 있고, 추가 정보는 접혀 있다가 펼치면 보이며, 결제수단은 없다', async () => {
@@ -649,8 +744,9 @@ describe('내역', () => {
     expect(await screen.findByLabelText('9월 지출 9,500원')).toBeOnTheScreen();
   });
 
-  test('줄은 카테고리 이모지를 왼쪽 칸에 떼어 두고, 결제수단은 카드가 아닐 때만 쓴다', async () => {
+  test('줄은 카테고리 앵커를 왼쪽에 두고(아이콘이 없으면 이모지), 결제수단은 카드가 아닐 때만 쓴다', async () => {
     await renameCategory(db, 2, '💰 개인 용돈');
+    await setCategoryIcon(db, 2, null);
     try {
       await addTransaction(db, expense({ memo: '햄버거', categoryId: 2, paymentMethod: 'card' }));
       await addTransaction(db, expense({ memo: '붕어빵', amount: 3000, paymentMethod: 'cash' }));
@@ -658,18 +754,48 @@ describe('내역', () => {
       await mount(<HistoryScreen />);
 
       const burger = await screen.findByRole('button', { name: '햄버거, 개인 용돈, 지출 9,500원' });
-      expect(within(burger).getByText('💰')).toBeOnTheScreen();
+      expect(
+        within(within(burger).getByTestId(ANCHOR, HIDDEN)).getByText('💰', HIDDEN),
+      ).toBeTruthy();
       expect(within(burger).getByText('개인 용돈')).toBeOnTheScreen();
       expect(within(burger).queryByText(/카드/)).toBeNull();
       // 메모가 카테고리 이름과 같으면 아랫줄에 되풀이하지 않는다
       expect(screen.getByRole('button', { name: '개인 용돈, 지출 50,000원' })).toBeOnTheScreen();
       const bread = screen.getByRole('button', { name: '붕어빵, 식비 · 현금, 지출 3,000원' });
       expect(within(bread).getByText('식비 · 현금')).toBeOnTheScreen();
+      // 아이콘이 있는 카테고리는 아이콘 앵커다
+      const breadAnchor = within(bread).getByTestId(ANCHOR, HIDDEN);
+      expect(within(breadAnchor).queryByText(/./, HIDDEN)).toBeNull();
       // 날짜 머리는 날짜와 합계를 양 끝에 두고 한 줄로 읽힌다
       expect(screen.getByRole('header', { name: '9월 24일 목요일 · 62,500원' })).toBeOnTheScreen();
     } finally {
       await renameCategory(db, 2, '카페·간식');
+      await setCategoryIcon(db, 2, 'coffee');
     }
+  });
+
+  describe('차트 표의 큰 글자', () => {
+    const jestWindow = Dimensions.get('window');
+    afterEach(() => Dimensions.set({ window: jestWindow }));
+
+    // 이름과 같은 줄에 % · 금액이 있으면 그 줄(눌리는 줄)이 % 글자를 품는다
+    const nameLineHas = async (fontScale: number, percent: string) => {
+      Dimensions.set({ window: { ...jestWindow, width: 393, fontScale } });
+      await addTransaction(db, expense({ memo: '점심 순대국', categoryId: 1 }));
+      await addTransaction(db, expense({ memo: '편의점 커피', categoryId: 2, amount: 4500 }));
+      await mount(<HistoryScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: '차트' }));
+      const name = await screen.findByText('식비');
+      return within(name.parent!).queryByText(percent) !== null;
+    };
+
+    test('글자 100%면 이름과 %가 한 줄에 있다', async () => {
+      expect(await nameLineHas(1, '68%')).toBe(true);
+    });
+
+    test('글자 200%면 이름이 %와 금액과 다른 줄에 있다(이름 칸이 4~36px만 남았다)', async () => {
+      expect(await nameLineHas(2, '68%')).toBe(false);
+    });
   });
 
   test('차트 보기는 도넛과 같은 값의 표이고, 줄을 누르면 그 카테고리의 목록으로 간다', async () => {
@@ -696,6 +822,151 @@ describe('내역', () => {
       await screen.findByRole('button', { name: '카페·간식 32%, 4,500원, 내역 보기' }),
     ).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: '초기화' })).toBeNull();
+  });
+
+  describe('차트 색은 순위가 아니라 카테고리를 따른다', () => {
+    // global.css의 라이트 chart-2(주황)·chart-3(파랑)과 그 외 조각의 흐린 회색 투명도
+    const ORANGE = '#eb6834';
+    const BLUE = '#257de0';
+    const SURFACE = '#ffffff';
+    const BORDER = '#e5e7eb';
+    const HIDDEN = { includeHiddenElements: true };
+    const idOf = async (type: 'expense' | 'income', name: string) =>
+      (await db.select().from(categories)).find(c => c.type === type && c.name === name)!.id;
+    // 차트는 스크린 리더에서 숨겨 두어 숨긴 요소까지 찾는다
+    const ringOf = (testID: string) =>
+      screen.getByTestId(testID, { includeHiddenElements: true }).props;
+    /** react-native-svg가 받은 stroke는 ARGB 정수다. 비교하기 쉽게 #rrggbb로 바꾼다 */
+    const stroke = (testID: string) =>
+      `#${(ringOf(testID).stroke.payload & 0xffffff).toString(16).padStart(6, '0')}`;
+    const chart = async () => {
+      await mount(<HistoryScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: '차트' }));
+    };
+
+    test.each([
+      ['1위', [90000, 5000, 4000]],
+      ['3위', [3000, 5000, 4000]],
+    ])('식비는 %s여도 같은 색이다', async (_rank, amounts) => {
+      const ids = [
+        await idOf('expense', '식비'),
+        await idOf('expense', '교통'),
+        await idOf('expense', '쇼핑'),
+      ];
+      for (const [i, id] of ids.entries()) {
+        await addTransaction(db, expense({ categoryId: id, amount: amounts[i] }));
+      }
+      await chart();
+      expect(stroke(`swatch-category-${ids[0]}`)).toBe(ORANGE);
+      expect(stroke(`slice-category-${ids[0]}`)).toBe(ORANGE);
+      expect(stroke(`swatch-category-${ids[1]}`)).toBe(BLUE);
+    });
+
+    test('색이 없는 카테고리만 있는 달도 조각이 흐린 회색이고 사이에 틈이 있다', async () => {
+      const leisure = await idOf('expense', '문화·여가');
+      const medical = await idOf('expense', '의료·건강');
+      await addTransaction(db, expense({ categoryId: leisure, amount: 8000 }));
+      await addTransaction(db, expense({ categoryId: medical, amount: 2000 }));
+      await chart();
+      for (const id of [leisure, medical]) {
+        expect(ringOf(`slice-category-${id}`).strokeOpacity).toBe(0.45);
+        expect(ringOf(`swatch-category-${id}`).strokeOpacity).toBe(0.45);
+        expect(stroke(`gap-category-${id}`)).toBe(SURFACE);
+      }
+      // 회색 견본에는 stroke-border 고리가 하나 더 있고, 색 견본에는 없다
+      expect(screen.getByTestId(`swatch-category-${leisure}-border`, HIDDEN)).toBeTruthy();
+      expect(stroke(`swatch-category-${leisure}-border`)).toBe(BORDER);
+    });
+
+    test('색 견본에는 테두리 고리가 없다', async () => {
+      const food = await idOf('expense', '식비');
+      await addTransaction(db, expense({ categoryId: food, amount: 8000 }));
+      await chart();
+      expect(screen.queryByTestId(`swatch-category-${food}-border`, HIDDEN)).toBeNull();
+    });
+
+    test('수입 도넛은 수입 카테고리의 정렬 순서대로 슬롯 1·2를 준다', async () => {
+      const salary = await idOf('income', '급여');
+      const side = await idOf('income', '부수입');
+      await addTransaction(db, expense({ type: 'income', categoryId: side, amount: 90000 }));
+      await addTransaction(db, expense({ type: 'income', categoryId: salary, amount: 10000 }));
+      useHistoryFilter
+        .getState()
+        .apply({ period: 'month', type: 'income', categoryIds: [], reasonTagIds: [] });
+      await chart();
+      expect(stroke(`swatch-category-${salary}`)).toBe(ORANGE);
+      expect(stroke(`swatch-category-${side}`)).toBe(BLUE);
+    });
+
+    const incomeChart = async () => {
+      useHistoryFilter
+        .getState()
+        .apply({ period: 'month', type: 'income', categoryIds: [], reasonTagIds: [] });
+      await chart();
+    };
+
+    test('숨긴 수입 카테고리도 순서에 세어 다른 색이 바뀌지 않는다', async () => {
+      const salary = await idOf('income', '급여');
+      const side = await idOf('income', '부수입');
+      await addTransaction(db, expense({ type: 'income', categoryId: side, amount: 5000 }));
+      await setCategoryHidden(db, salary, true);
+      try {
+        await incomeChart();
+        expect(stroke(`swatch-category-${side}`)).toBe(BLUE);
+      } finally {
+        await setCategoryHidden(db, salary, false);
+      }
+    });
+
+    test('여덟 번째 수입 카테고리부터는 회색이다', async () => {
+      const known = new Set((await db.select().from(categories)).map(c => c.id));
+      for (let i = 0; i < 5; i++) await addCategory(db, 'income', `수입 ${i}`);
+      const income = (await db.select().from(categories))
+        .filter(c => c.type === 'income')
+        .sort((a, b) => a.sortOrder - b.sortOrder);
+      try {
+        expect(income).toHaveLength(8);
+        await addTransaction(
+          db,
+          expense({ type: 'income', categoryId: income[6].id, amount: 9000 }),
+        );
+        await addTransaction(
+          db,
+          expense({ type: 'income', categoryId: income[7].id, amount: 1000 }),
+        );
+        await incomeChart();
+        // 일곱 번째는 슬롯 7(갈색), 여덟 번째는 색이 없다
+        expect(stroke(`swatch-category-${income[6].id}`)).toBe('#a0714f');
+        expect(ringOf(`swatch-category-${income[7].id}`).strokeOpacity).toBe(0.45);
+      } finally {
+        await db.delete(transactions);
+        await db.delete(categories).where(
+          inArray(
+            categories.id,
+            income.map(c => c.id).filter(id => !known.has(id)),
+          ),
+        );
+      }
+    });
+  });
+
+  test('차트 보기에서도 끈적한 칸을 비우지 않아 스크롤 값이 끊기지 않고, 보기 칩은 다시 만들어지지 않는다', async () => {
+    // ScrollView는 stickyHeaderIndices가 비면 스크롤 애니메이션 값을 떼어 낸다. 차트 보기([])에서 스크롤한 뒤 목록으로
+    // 돌아오면 날짜 머리가 옛 스크롤 값으로 아래 줄 자리에 겹쳐 그려졌다(평가 2회차, 스크롤하면 풀린다).
+    // 목록을 통째로 새로 그리면 풀리지만 보기 칩도 새로 생겨 TalkBack 포커스가 떨어진다(리뷰)
+    await addTransaction(db, expense({ memo: '점심 순대국' }));
+    await mount(<HistoryScreen />);
+    const list = await screen.findByTestId('history-list');
+    const chip = screen.getByRole('button', { name: '목록' });
+
+    await fireEvent.press(screen.getByRole('button', { name: '차트' }));
+    expect(await screen.findByText('카테고리별 지출')).toBeOnTheScreen();
+    expect(screen.getByTestId('history-list').props.stickyHeaderIndices).not.toEqual([]);
+
+    await fireEvent.press(screen.getByRole('button', { name: '목록' }));
+    expect(await screen.findByText('점심 순대국')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '목록' })).toBe(chip);
+    expect(screen.getByTestId('history-list')).toBe(list);
   });
 
   test('필터 결과가 비면 검색 초기화를 보인다', async () => {
@@ -752,6 +1023,103 @@ describe('카테고리', () => {
       // 되돌리는 쓰기가 화면을 다시 그리지 않게 먼저 내린다
       await act(() => screen.unmount());
       await mutate(d => d.update(categories).set({ hidden: false }));
+    }
+  });
+
+  test('지출 카테고리 줄마다 앵커가 있다(숨긴 것도)', async () => {
+    const rows = await db.select().from(categories).where(eq(categories.type, 'expense'));
+    await mount(<CategoriesScreen />);
+
+    expect(await screen.findByLabelText('식비 이름 바꾸기')).toBeOnTheScreen();
+    expect(screen.getAllByTestId(ANCHOR, HIDDEN)).toHaveLength(rows.length);
+  });
+
+  test('이모지 앵커인 카테고리는 이름에서 이모지를 떼어 보이고, 이름 바꾸기 칸은 전체 이름이다', async () => {
+    await emojiCategories();
+    try {
+      await mount(<CategoriesScreen />);
+
+      expect(await screen.findByText('개인 용돈')).toBeOnTheScreen();
+      expect(screen.queryByText('💰 개인 용돈')).toBeNull();
+      // 이모지뿐인 이름은 떼지 않는다(앵커는 tag)
+      expect(screen.getByText('🐶')).toBeOnTheScreen();
+
+      await fireEvent.press(screen.getByRole('button', { name: '💰 개인 용돈 이름 바꾸기' }));
+      expect(screen.getByLabelText('새 이름').props.value).toBe('💰 개인 용돈');
+    } finally {
+      await act(() => screen.unmount());
+      await restoreEmojiCategories();
+    }
+  });
+});
+
+/** 카페·간식(2)을 아이콘 없는 "💰 개인 용돈"으로, 배달(3)을 이모지뿐인 "🐶"로 바꾼다 */
+async function emojiCategories() {
+  await renameCategory(db, 2, '💰 개인 용돈');
+  await setCategoryIcon(db, 2, null);
+  await renameCategory(db, 3, '🐶');
+  await setCategoryIcon(db, 3, null);
+}
+
+async function restoreEmojiCategories() {
+  await renameCategory(db, 2, '카페·간식');
+  await setCategoryIcon(db, 2, 'coffee');
+  await renameCategory(db, 3, '배달');
+  await setCategoryIcon(db, 3, 'bike');
+}
+
+describe('예산', () => {
+  // jest의 기본 창은 폭 750 · 글자 2배다
+  const jestWindow = Dimensions.get('window');
+  const setWindow = (width: number, fontScale: number) =>
+    Dimensions.set({ window: { ...jestWindow, width, fontScale } });
+  afterEach(() => Dimensions.set({ window: jestWindow }));
+
+  // 393dp(에뮬레이터 · S24 계열)는 130%까지 한 줄에 7자리가 들어가고, 360dp는 100%만 들어간다(평가 2회차)
+  test.each([
+    [393, 1, false],
+    [393, 1.15, false],
+    [393, 1.3, false],
+    [393, 2, true],
+    [360, 1, false],
+    [360, 1.15, true],
+    [360, 1.3, true],
+    [360, 2, true],
+  ])('폭 %sdp · 글자 %s배면 금액 칸을 이름 아래로 내리는가: %s', (width, fontScale, stacked) => {
+    expect(stackBudgetRow(width, fontScale)).toBe(stacked);
+  });
+
+  test('보이는 지출 카테고리의 금액 칸마다 앞에 앵커가 있다', async () => {
+    const rows = await db.select().from(categories).where(eq(categories.type, 'expense'));
+    await mount(<BudgetScreen />);
+
+    expect(await screen.findByLabelText('식비')).toBeOnTheScreen();
+    expect(screen.getAllByTestId(ANCHOR, HIDDEN)).toHaveLength(rows.filter(r => !r.hidden).length);
+  });
+
+  // 앵커가 줄 폭을 가져가 글자 200%에서 "300,000"의 앞자리가 잘렸다(평가 1회차)
+  test('금액 칸이 좁아지면 이름 아래 줄로 내리고, 넉넉하면 한 줄이다', async () => {
+    setWindow(393, 2);
+    await mount(<BudgetScreen />);
+    const [anchor] = await screen.findAllByTestId(ANCHOR, HIDDEN);
+    expect(within(anchor.parent!).queryByText('원')).toBeNull();
+
+    await act(() => setWindow(393, 1));
+    const [inline] = screen.getAllByTestId(ANCHOR, HIDDEN);
+    expect(within(inline.parent!).getByText('원')).toBeOnTheScreen();
+  });
+
+  test('이모지 앵커인 카테고리는 이름에서 이모지를 뗀다(이모지뿐인 이름은 그대로)', async () => {
+    await emojiCategories();
+    try {
+      await mount(<BudgetScreen />);
+
+      expect(await screen.findByText('개인 용돈')).toBeOnTheScreen();
+      expect(screen.queryByText('💰 개인 용돈')).toBeNull();
+      expect(screen.getByText('🐶')).toBeOnTheScreen();
+    } finally {
+      await act(() => screen.unmount());
+      await restoreEmojiCategories();
     }
   });
 });

@@ -1,8 +1,12 @@
 import { allCategories, allFixedCosts, allReasonTags } from '../db/lists';
+import { anchorLook } from '../domain/categoryLook';
 import type { Names } from '../retro/keys';
 import { useQuery } from './data';
 
-/** 카테고리·이유 태그·고정비 항목과 이름 지도. 숨긴 것도 들고 있어 과거 거래의 이름을 그대로 쓴다(PRD 4.2) */
+/**
+ * 카테고리·이유 태그·고정비 항목과 이름 지도. 숨긴 것도 들고 있어 과거 거래의 이름을 그대로 쓴다(PRD 4.2).
+ * looks는 카테고리 id → 줄 앞 앵커다
+ */
 export function useLists() {
   return useQuery('lists', async db => {
     const categories = await allCategories(db);
@@ -12,7 +16,8 @@ export function useLists() {
       categories: new Map(categories.map(c => [c.id, c.name])),
       reasonTags: new Map(reasonTags.map(t => [t.id, t.name])),
     };
-    return { categories, reasonTags, fixedCosts, names };
+    const looks = new Map(categories.map(c => [c.id, anchorLook(c)]));
+    return { categories, reasonTags, fixedCosts, names, looks };
   });
 }
 

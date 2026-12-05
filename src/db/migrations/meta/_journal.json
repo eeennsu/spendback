@@ -64,6 +64,20 @@
       "when": 1795829011908,
       "tag": "0008_unique_list_names",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1795935566825,
+      "tag": "0009_category_look",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1795946249665,
+      "tag": "0010_recolor_by_use",
+      "breakpoints": true
     }
   ]
 }

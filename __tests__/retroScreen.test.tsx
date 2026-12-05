@@ -416,6 +416,58 @@ test('카테고리 표의 나머지 묶음은 기본 카테고리 "기타"와 �
   error.mockRestore();
 });
 
+test('상위 5개 밖에 카테고리가 하나뿐이면 "그 외 1개" 대신 자기 이름의 여섯 번째 줄로 그린다', async () => {
+  const all = await db.select().from(categories);
+  const idOf = (name: string) => all.find(c => c.type === 'expense' && c.name === name)!.id;
+  const names = ['교통', '식비', '기타', '쇼핑', '생활', '배달'];
+  for (const [i, name] of names.entries()) {
+    await addTransaction(
+      db,
+      expense({ categoryId: idOf(name), amount: 60000 - i * 5000, date: '2026-08-16' }),
+    );
+  }
+  await mount('2026-08-01');
+
+  const hidden = { includeHiddenElements: true };
+  expect(await screen.findByTestId(`swatch-category-${idOf('배달')}`, hidden)).toBeTruthy();
+  expect(screen.queryByText(/그 외/)).toBeNull();
+  expect(screen.queryByTestId('swatch-rest', hidden)).toBeNull();
+});
+
+test('카테고리 표의 견본은 카테고리 색이고, 색이 없는 카테고리와 "그 외"는 흐린 회색이다', async () => {
+  const all = await db.select().from(categories);
+  const idOf = (name: string) => all.find(c => c.type === 'expense' && c.name === name)!.id;
+  // 교통(파랑)이 1위, 식비(주황)가 2위, 색이 없는 기타가 3위다. 5위 밖에 둘이 남는다
+  const amounts = [
+    ['교통', 90000],
+    ['식비', 80000],
+    ['기타', 70000],
+    ['쇼핑', 60000],
+    ['생활', 50000],
+    ['배달', 40000],
+    ['카페·간식', 30000],
+  ] as const;
+  for (const [name, amount] of amounts) {
+    await addTransaction(db, expense({ categoryId: idOf(name), amount, date: '2026-08-16' }));
+  }
+  await mount('2026-08-01');
+  await screen.findByText('그 외 2개');
+
+  // 차트는 스크린 리더에서 숨겨 두어 숨긴 요소까지 찾는다
+  const ring = (testID: string) =>
+    screen.getByTestId(testID, { includeHiddenElements: true }).props;
+  // react-native-svg가 받은 stroke는 ARGB 정수다. 비교하기 쉽게 #rrggbb로 바꾼다
+  const hex = (testID: string) =>
+    `#${(ring(testID).stroke.payload & 0xffffff).toString(16).padStart(6, '0')}`;
+  expect(hex(`swatch-category-${idOf('교통')}`)).toBe('#257de0');
+  expect(hex(`slice-category-${idOf('교통')}`)).toBe('#257de0');
+  expect(hex(`swatch-category-${idOf('식비')}`)).toBe('#eb6834');
+  expect(ring(`swatch-category-${idOf('기타')}`).strokeOpacity).toBe(0.45);
+  expect(ring(`slice-category-${idOf('기타')}`).strokeOpacity).toBe(0.45);
+  expect(ring('swatch-rest').strokeOpacity).toBe(0.45);
+  expect(ring('slice-rest').strokeOpacity).toBe(0.45);
+});
+
 test('지난달 회고의 제안이 가리킨 지출의 변화를 코드가 판정해 문장으로 쓴다(PRD 4.6)', async () => {
   // 7월에 식비 30,000원, 7월 회고는 식비를 두고 제안했다. 8월 식비는 46,000원이다. 첫 기록이 6월이라 7월은
   // 반쪽 달이 아니다

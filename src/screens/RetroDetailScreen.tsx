@@ -1,13 +1,14 @@
 import { Button, Card, Stack, Text } from '@eeennsu/native';
 import { type StaticScreenProps, useFocusEffect, useNavigation } from '@react-navigation/native';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, useWindowDimensions } from 'react-native';
 import { Text as RNText, View } from 'react-native-css/components';
 
 import { allBudgets } from '../db/budgets';
 import { findRetrospective } from '../db/retrospectives';
 import { getSetting } from '../db/settings';
 import { firstRecordDate, transactionsBetween } from '../db/transactions';
+import { asColor } from '../domain/categoryLook';
 import { addDays } from '../domain/date';
 import { changeDriver, computeFacts } from '../domain/facts';
 import { fixedCostChecklist, paymentDate } from '../domain/fixedCost';
@@ -31,7 +32,16 @@ import { isStale } from '../retro/stale';
 import { useQuery, useToday } from '../state/data';
 import { useLists } from '../state/lists';
 import { type Generation, modelFor, useGeneration } from '../state/retro';
-import { DailyBars, Donut, type Slice, Swatch } from '../ui/charts';
+import {
+  DailyBars,
+  Donut,
+  ShareLine,
+  type Slice,
+  Swatch,
+  amountWidth,
+  percentWidth,
+  stackChartRow,
+} from '../ui/charts';
 import { HeaderAction } from '../ui/chrome';
 import { Row, ScreenScroll, Section } from '../ui/layout';
 import { Prose, wrapWords } from '../ui/prose';
@@ -46,6 +56,7 @@ type Params = { kind: PeriodKind; start: string };
 export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
   const { kind, start } = route.params;
   const navigation = useNavigation();
+  const { width, fontScale } = useWindowDimensions();
   const today = useToday();
   const lists = useLists();
   const period = { kind, start, end: periodEnd(kind, start) };
@@ -165,8 +176,12 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
         name: categoryName(driver.categoryId),
       },
     );
-  const top = facts.categories.slice(0, 5);
-  const others = facts.categories.slice(5);
+  const colorOf = (id: number) => asColor(lists.categories.find(c => c.id === id)?.color ?? null);
+  // 묶을 카테고리가 하나뿐이면 "그 외 1개"로 묶어도 줄 수가 같아, 자기 이름·색의 여섯 번째 조각으로 그린다
+  // 회고 문장 입력의 상위 개수(retro/keys.ts TOP_CATEGORIES = 5)와는 따로 센다
+  const topCount = facts.categories.length === 6 ? 6 : 5;
+  const top = facts.categories.slice(0, topCount);
+  const others = facts.categories.slice(topCount);
   const rest = others.reduce((n, c) => n + c.amount, 0);
   // 나머지 묶음은 기본 카테고리 "기타"와 이름이 겹치지 않게 개수로 부른다
   const slices: Slice[] = [
@@ -174,14 +189,20 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
       key: `category-${c.categoryId}`,
       label: categoryName(c.categoryId),
       amount: c.amount,
+      color: colorOf(c.categoryId),
     })),
     ...(rest > 0
-      ? [{ key: 'rest', label: `그 외 ${others.length}개`, amount: rest, rest: true }]
+      ? [{ key: 'rest', label: `그 외 ${others.length}개`, amount: rest, rest: true, color: null }]
       : []),
   ];
   const percents = slices.map(s =>
     facts.variable > 0 ? formatPercent(s.amount, facts.variable) : '0%',
   );
+  // 표의 모든 줄이 같은 금액 칸 폭을 써야 % 열의 오른쪽 끝이 줄마다 같다(큰 글자에서 금액이 최소 폭을 넘는다)
+  const amounts = slices.map(s => formatWon(s.amount));
+  const amountClass = amountWidth(amounts, fontScale);
+  // 큰 글자에서는 이름 칸이 모자라 표 전체를 두 단으로 쌓는다(줄마다 달리 쌓지 않는다)
+  const stacked = stackChartRow(width, fontScale, amounts);
   const length = Number(period.end.slice(8));
   const days = Array.from({ length }, (_, i) => {
     const date = addDays(start, i);
@@ -276,15 +297,19 @@ export function RetroDetailScreen({ route }: StaticScreenProps<Params>) {
           {/* 줄 사이 간격은 줄 자신의 여백만 쓴다(Section gap은 제목과 내용 사이) */}
           <View>
             {slices.map((slice, i) => (
-              <Row key={slice.key}>
-                <Swatch index={i} rest={slice.rest} />
-                <Text className='flex-1'>{slice.label}</Text>
-                {/* 금액 자릿수가 달라도 % 열이 곧게 서게 폭을 정한다 */}
-                <Text size='sm' tone='muted' className='w-12 text-right tabular-nums'>
-                  {percents[i]}
-                </Text>
-                {/* 금액 칸도 폭을 잡아 자릿수가 달라도 % 열이 밀리지 않는다(6차 024) */}
-                <Text className='min-w-24 text-right tabular-nums'>{formatWon(slice.amount)}</Text>
+              <Row key={slice.key} column={stacked}>
+                {/* 이름은 낱말(가운뎃점·공백) 사이에서만 줄을 바꾼다(200%에서 "주거·통/신") */}
+                <ShareLine
+                  swatch={
+                    <Swatch color={slice.color} rest={slice.rest} testID={`swatch-${slice.key}`} />
+                  }
+                  name={slice.label}
+                  percent={percents[i]}
+                  amount={amounts[i]}
+                  percentClass={percentWidth(fontScale)}
+                  amountClass={amountClass}
+                  stacked={stacked}
+                />
               </Row>
             ))}
           </View>

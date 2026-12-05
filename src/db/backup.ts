@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { Db } from '.';
+import { CATEGORY_ICONS, defaultLook } from '../domain/categoryLook';
 import { OutputSchema } from '../retro/check';
 import { allBudgets } from './budgets';
 import {
@@ -19,8 +20,9 @@ import {
  * 스키마를 바꾸면 BACKUP_VERSION을 올리고 옛 버전을 읽는 변환을 둔다(upgrade).
  * 버전 2는 거래에 카드 알림의 가맹점과 추천값(PRD 4.9)을 더했다. 카드 알림 대기열은 기기에 딸린 값이라 넣지 않는다.
  * 버전 3은 고정비 항목에 할부(개월 수, 총액, 시작 달, PRD 4.4)를 더했다.
+ * 버전 4는 카테고리에 색(지출만, 슬롯 1~7)과 아이콘을 더했다.
  */
-export const BACKUP_VERSION = 3;
+export const BACKUP_VERSION = 4;
 
 const id = z.number().int().positive();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -36,6 +38,8 @@ const CategorySchema = z.object({
   sortOrder: z.number().int(),
   hidden: z.boolean(),
   isDefault: z.boolean(),
+  color: z.number().int().min(1).max(7).nullable(),
+  icon: z.enum(CATEGORY_ICONS).nullable(),
 });
 
 const ReasonTagSchema = z.object({
@@ -162,6 +166,14 @@ export const BackupSchema = z
       if (installment.some(v => v === null) && installment.some(v => v !== null))
         broken(['fixedCosts', i], '할부 값 일부만 있음');
     });
+    // 색 하나는 지출 카테고리 하나만 갖는다(DB의 부분 고유 인덱스와 같다)
+    const usedColors = new Set<number>();
+    backup.categories.forEach((c, i) => {
+      if (c.color === null) return;
+      if (c.type === 'income') broken(['categories', i], '수입 카테고리의 색');
+      else if (usedColors.has(c.color)) broken(['categories', i], '겹친 색');
+      usedColors.add(c.color);
+    });
     backup.budgets.forEach((budget, i) => {
       if (budget.categoryBudgets.some(c => !categoryIds.has(c.categoryId)))
         broken(['budgets', i], '없는 카테고리');
@@ -192,14 +204,34 @@ const fill = (value: unknown, defaults: object) =>
   Array.isArray(value) ? value.map((row: object) => ({ ...defaults, ...row })) : value;
 
 /**
- * 옛 파일을 지금 버전으로 읽는다. 버전 1의 거래에는 가맹점과 추천값이, 버전 1·2의 고정비에는 할부가 없다.
- * 없는 것(null)으로 채운다
+ * 카테고리에 기본 색과 아이콘을 채운다(버전 4 미만). 가져올 때 이름이 겹치면 id가 큰 쪽이 이름을 잃어(uniqueNames)
+ * 기본이 아니게 되므로, 같은 이름은 id가 가장 작은 하나만 채운다
+ */
+function fillLook(value: unknown) {
+  if (!Array.isArray(value)) return value;
+  type Row = { id: number; type: 'expense' | 'income'; name: string; isDefault: boolean };
+  // 객체가 아닌 원소는 그대로 둬 스키마가 거부하게 한다
+  const isRow = (c: unknown): c is Row => typeof c === 'object' && c !== null;
+  const key = (c: Row) => `${c.type}\n${c.name}`;
+  const first = new Map<string, number>();
+  for (const c of value.filter(isRow)) first.set(key(c), Math.min(first.get(key(c)) ?? c.id, c.id));
+  return value.map(c =>
+    isRow(c)
+      ? { ...c, ...(first.get(key(c)) === c.id ? defaultLook(c) : { color: null, icon: null }) }
+      : c,
+  );
+}
+
+/**
+ * 옛 파일을 지금 버전으로 읽는다. 버전 1의 거래에는 가맹점과 추천값이, 버전 1·2의 고정비에는 할부가, 버전 3 이하의
+ * 카테고리에는 색과 아이콘이 없다. 없는 것(null)으로 채우되 카테고리는 기본 배정을 넣는다
  */
 function upgrade(raw: Record<string, unknown>) {
   if (raw.version === BACKUP_VERSION) return raw;
   return {
     ...raw,
     version: BACKUP_VERSION,
+    categories: fillLook(raw.categories),
     transactions: fill(raw.transactions, {
       merchant: null,
       suggestedCategoryId: null,
@@ -223,7 +255,12 @@ export function parseBackup(text: string): Backup {
   }
   const head = raw as { app?: unknown; version?: unknown } | null;
   if (head?.app !== 'spendback') throw new BackupError('Spend Back 백업 파일이 아니에요');
-  if (head.version !== 1 && head.version !== 2 && head.version !== BACKUP_VERSION)
+  if (
+    head.version !== 1 &&
+    head.version !== 2 &&
+    head.version !== 3 &&
+    head.version !== BACKUP_VERSION
+  )
     throw new BackupError('지원하지 않는 백업 버전이에요');
   const parsed = BackupSchema.safeParse(upgrade(raw as Record<string, unknown>));
   if (!parsed.success) {

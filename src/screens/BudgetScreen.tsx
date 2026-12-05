@@ -1,15 +1,18 @@
 import { Button, Card, Input, Label, Stack, Text } from '@eeennsu/native';
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { ScrollView, View } from 'react-native-css/components';
 
 import { type BudgetRow, allBudgets, setBudget } from '../db/budgets';
 import type { CategoryRow } from '../db/lists';
 import { budgetForMonth } from '../domain/budget';
-import { amountText, editAmount } from '../domain/entry';
+import { anchorLook } from '../domain/categoryLook';
+import { amountText, editAmount, leadingEmoji } from '../domain/entry';
 import { formatWon } from '../domain/format';
 import { mutate, useQuery, useToday } from '../state/data';
 import { useLists } from '../state/lists';
+import { CategoryAnchor } from '../ui/categoryAnchor';
 import { FormFrame } from '../ui/keyboard';
 import { Prose } from '../ui/prose';
 
@@ -37,6 +40,24 @@ export function BudgetScreen() {
   );
 }
 
+/** 한 줄 배치에서 금액 칸 말고 줄이 쓰는 폭(dp): 화면 여백 14×2 + 카드 안쪽 20×2 + 카드 테두리 2 + 앵커 28 + 이름 칸 96 + 간격 11×3 */
+const ROW_FIXED = 227;
+/** 글자 100%에서 7자리 금액 "1,000,000"의 폭(dp). 칸 글자 17에 고정폭 숫자 0.6em×7 + 쉼표 0.3em×2 */
+const AMOUNT_WIDTH = 82;
+/** 글자 100%에서 "원"(15)의 폭(dp). 한글 한 자는 1em 남짓이다 */
+const UNIT_WIDTH = 16;
+/** 금액 칸의 좌우 안쪽 여백 14×2와 테두리(dp) */
+const FIELD_PADDING = 32;
+
+/**
+ * 카테고리 금액 칸을 이름 아래 줄로 내릴지. 한 줄에 앵커 · 이름 · 칸 · "원"을 두면 남는 칸 폭에 7자리 금액이 들어가야 한다.
+ * 글자 크기 하나만 보면 좁은 폰(360dp)의 129%에서 잘린다(평가 2회차). 에뮬레이터(393dp) 130%에서 잰 칸 폭 148과 이 식의 145가 맞는다
+ */
+export function stackBudgetRow(width: number, fontScale: number) {
+  const field = width - ROW_FIXED - UNIT_WIDTH * fontScale;
+  return field < AMOUNT_WIDTH * fontScale + FIELD_PADDING;
+}
+
 function BudgetForm({
   month,
   current,
@@ -47,6 +68,8 @@ function BudgetForm({
   categories: CategoryRow[];
 }) {
   const navigation = useNavigation();
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = stackBudgetRow(width, fontScale);
   const [total, setTotal] = useState(current ? String(current.total) : '');
   const [perCategory, setPerCategory] = useState<Record<number, string>>(() =>
     Object.fromEntries((current?.categoryBudgets ?? []).map(c => [c.categoryId, String(c.amount)])),
@@ -113,16 +136,24 @@ function BudgetForm({
           </Stack>
           {categories.map(category => {
             const value = perCategory[category.id] ?? '';
-            return (
-              <Stack key={category.id} direction='row' align='center' className='gap-3'>
-                <Stack className='w-24'>
-                  <Label htmlFor={`category-${category.id}`}>{category.name}</Label>
+            const name = (
+              <>
+                <CategoryAnchor look={anchorLook(category)} />
+                <Stack className={stacked ? 'flex-1' : 'w-24'}>
+                  {/* 이모지 앵커면 이름에서 이모지를 뗀다(이모지뿐인 이름은 그대로, leadingEmoji) */}
+                  <Label htmlFor={`category-${category.id}`}>
+                    {leadingEmoji(category.name).rest}
+                  </Label>
                   {category.hidden && (
                     <Text size='sm' tone='muted'>
                       숨김
                     </Text>
                   )}
                 </Stack>
+              </>
+            );
+            const field = (
+              <>
                 <Input
                   id={`category-${category.id}`}
                   label={`${category.name} 예산`}
@@ -135,6 +166,21 @@ function BudgetForm({
                   className='flex-1 pl-4 pr-4 tabular-nums'
                 />
                 <Text>원</Text>
+              </>
+            );
+            return stacked ? (
+              <Stack key={category.id} className='gap-1'>
+                <Stack direction='row' align='center' className='gap-3'>
+                  {name}
+                </Stack>
+                <Stack direction='row' align='center' className='gap-3'>
+                  {field}
+                </Stack>
+              </Stack>
+            ) : (
+              <Stack key={category.id} direction='row' align='center' className='gap-3'>
+                {name}
+                {field}
               </Stack>
             );
           })}

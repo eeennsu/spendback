@@ -600,7 +600,7 @@ function EntryForm({
             {canInstall && (
               <SwitchRow
                 label='할부'
-                description='무이자 할부예요. 금액에 총액을 넣으면 오늘이 1회차이고, 다음 달부터 홈에서 매달 확인해요'
+                description='무이자 할부예요. 금액에 총액을 넣으면 오늘이 1회차이고, 남은 회차도 매달 같은 날에 미리 기록해요'
                 value={installment !== null}
                 onChange={toggleInstallment}
               >

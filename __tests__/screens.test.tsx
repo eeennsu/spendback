@@ -1,7 +1,8 @@
 import { usePreventRemove } from '@react-navigation/native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { eq } from 'drizzle-orm';
+import { eq, ne } from 'drizzle-orm';
 import { type ReactElement, type ReactNode, useState } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { registerGlobalCss } from '../jest/css';
 import { db } from '../src/db';
@@ -171,6 +172,8 @@ describe('홈', () => {
 
   test('밀린 할부 줄은 "예상" 대신 회차를 쓴다', async () => {
     await installment('TV', '2026-08-10', 3);
+    // 회차 거래를 미리 만들기 전(2026-12-05 전)에 만든 할부는 2회차부터 체크리스트로 기록한다
+    await db.delete(transactions).where(ne(transactions.date, '2026-08-10'));
     await mount(<HomeScreen />);
 
     expect(
@@ -462,7 +465,7 @@ describe('입력 시트', () => {
     expect(screen.getByRole('button', { name: '휴대폰 요금' })).toBeOnTheScreen();
   });
 
-  test('할부를 켜면 금액이 총액이고, 저장하면 할부 항목과 오늘 1회차가 생긴다(PRD 4.4)', async () => {
+  test('할부를 켜면 금액이 총액이고, 저장하면 할부 항목과 오늘부터 모든 회차가 생긴다(PRD 4.4)', async () => {
     await mount(entry());
 
     await fireEvent.changeText(await screen.findByLabelText('금액'), '100000');
@@ -476,7 +479,7 @@ describe('입력 시트', () => {
 
     await fireEvent.press(chipIn('개월 수', '3개월'));
     expect(
-      screen.getByText('3개월 할부로 오늘 1회차를 저장해요 · 매달 33,333원'),
+      screen.getByText('3개월 할부로 오늘부터 3회를 저장해요 · 매달 33,333원'),
     ).toBeOnTheScreen();
     await fireEvent.press(save());
 
@@ -489,8 +492,12 @@ describe('입력 시트', () => {
       installmentStart: '2026-09',
       dayOfMonth: 24,
     });
-    expect(await db.select().from(transactions)).toMatchObject([
+    expect(
+      (await db.select().from(transactions)).sort((a, b) => a.date.localeCompare(b.date)),
+    ).toMatchObject([
       { amount: 33334, date: '2026-09-24', isFixed: true, fixedCostId: item.id },
+      { amount: 33333, date: '2026-10-24', isFixed: true, fixedCostId: item.id },
+      { amount: 33333, date: '2026-11-24', isFixed: true, fixedCostId: item.id },
     ]);
   });
 
@@ -506,7 +513,7 @@ describe('입력 시트', () => {
     expect(screen.getByText('할부는 2~36개월이에요')).toBeOnTheScreen();
     await fireEvent.changeText(screen.getByLabelText('할부 개월 수'), '24');
     expect(
-      screen.getByText('24개월 할부로 오늘 1회차를 저장해요 · 매달 4,166원'),
+      screen.getByText('24개월 할부로 오늘부터 24회를 저장해요 · 매달 4,166원'),
     ).toBeOnTheScreen();
   });
 
@@ -560,11 +567,10 @@ describe('고정비 항목', () => {
     await installment('이어폰', '2026-05-02', 2);
     await mount(<FixedCostsScreen />);
 
-    expect(await screen.findByText('할부 1/3회 · 남은 66,666원')).toBeOnTheScreen();
+    // 오늘(9/24)까지의 회차만 센다. 10월의 3회차는 아직 내지 않았다
+    expect(await screen.findByText('할부 2/3회 · 남은 33,333원')).toBeOnTheScreen();
     expect(screen.getByText('끝난 할부')).toBeOnTheScreen();
-    expect(
-      screen.getByRole('button', { name: '이어폰, 할부 1/2회 · 남은 50,000원' }),
-    ).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '이어폰, 할부 2/2회 · 남은 0원' })).toBeOnTheScreen();
   });
 });
 
@@ -597,6 +603,26 @@ describe('내역', () => {
     await fireEvent.press(screen.getByRole('button', { name: '지난 달 보기' }));
     expect(await screen.findByLabelText('8월 지출 9,500원')).toBeOnTheScreen();
     expect(screen.getByText('점심 순대국')).toBeOnTheScreen();
+  });
+
+  test('오늘 뒤의 거래는 흐린 글자에 "예정" 배지다(PRD 4.4)', async () => {
+    await addTransaction(db, expense({ memo: '점심', date: '2026-09-24' }));
+    await addTransaction(
+      db,
+      expense({ memo: '월세', amount: 500000, date: '2026-09-25', isFixed: true }),
+    );
+    await mount(<HistoryScreen />);
+
+    expect(
+      await screen.findByRole('button', { name: '월세, 식비, 지출 500,000원, 예정' }),
+    ).toBeOnTheScreen();
+    // 예정 줄의 제목은 아랫줄(muted)과 같은 색이고, 오늘 줄의 제목은 그보다 진하다
+    const color = (text: string) =>
+      StyleSheet.flatten(screen.getAllByText(text)[0].props.style).color;
+    const mutedColor = color('식비');
+    expect(color('월세')).toBe(mutedColor);
+    expect(color('점심')).not.toBe(mutedColor);
+    expect(screen.getByRole('button', { name: '점심, 식비, 지출 9,500원' })).toBeOnTheScreen();
   });
 
   test('헤더의 ‹ ›로 달을 옮기고, 첫 기록의 달과 이번 달에서 멈추고, 탭을 다시 누르면 이번 달로 돌아온다', async () => {

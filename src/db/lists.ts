@@ -1,7 +1,8 @@
-import { and, asc, eq, isNotNull, max } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull, max } from 'drizzle-orm';
 
 import type { Db } from '.';
-import { splitInstallment } from '../domain/fixedCost';
+import { addMonths } from '../domain/date';
+import { paymentDate, splitInstallment } from '../domain/fixedCost';
 import { categories, fixedCosts, reasonTags, transactions } from './schema';
 import { type TransactionInput, type Writer, addTransaction } from './transactions';
 
@@ -81,8 +82,8 @@ export async function addFixedCost(db: Db, input: FixedCostInput) {
 export type InstallmentPlan = { months: number; name: string };
 
 /**
- * 할부를 시작한다(PRD 4.4). 산 날의 지출(input, 금액은 총액)로 할부 항목을 만들고, 그 항목에 연결한 1회차 거래 입력을
- * 돌려준다. 산 날이 1회차라 결제일은 산 날의 일이다. 거래는 부르는 쪽이 같은 트랜잭션 안에서 넣는다
+ * 할부를 시작한다(PRD 4.4). 산 날의 지출(input, 금액은 총액)로 할부 항목과 2회차부터의 거래를 만들고, 그 항목에 연결한
+ * 1회차 거래 입력을 돌려준다. 산 날이 1회차라 결제일은 산 날의 일이다. 1회차는 부르는 쪽이 같은 트랜잭션 안에서 넣는다
  */
 export async function startInstallment(
   db: Writer,
@@ -104,6 +105,23 @@ export async function startInstallment(
       sortOrder: await nextFixedCostOrder(db),
     })
     .returning({ id: fixedCosts.id });
+  const start = input.date.slice(0, 7);
+  const day = Number(input.date.slice(8));
+  // 태깅은 그 회차 날짜가 되어 묻고, 카드 원문은 산 결제의 것이라 1회차에만 둔다(취소 짝짓기)
+  for (let round = 2; round <= plan.months; round++) {
+    await addTransaction(db, {
+      ...input,
+      amount: monthly,
+      date: paymentDate(day, addMonths(start, round - 1)),
+      isFixed: true,
+      fixedCostId: item.id,
+      reasonTagId: null,
+      satisfaction: null,
+      merchant: null,
+      suggestedCategoryId: null,
+      suggestionSource: null,
+    });
+  }
   return { ...input, amount: first, isFixed: true, fixedCostId: item.id };
 }
 
@@ -116,25 +134,38 @@ export function updateFixedCost(db: Db, id: number, input: FixedCostInput) {
   return db.update(fixedCosts).set(input).where(eq(fixedCosts.id, id));
 }
 
-/** 항목을 지우고 연결된 거래의 연결만 끊는다. 거래는 고정비로 남아 지난 기록과 집계가 그대로다 */
-async function removeFixedCost(tx: Writer, id: number) {
+/**
+ * 항목을 지우고 연결된 거래의 연결만 끊는다. 거래는 고정비로 남아 지난 기록과 집계가 그대로다.
+ * 할부는 오늘 뒤의 회차 거래를 함께 지운다(PRD 4.4). 아직 내지 않을 돈이다
+ */
+async function removeFixedCost(tx: Writer, id: number, today: string) {
+  const item = await tx
+    .select({ start: fixedCosts.installmentStart })
+    .from(fixedCosts)
+    .where(eq(fixedCosts.id, id))
+    .get();
+  if (item?.start) {
+    await tx
+      .delete(transactions)
+      .where(and(eq(transactions.fixedCostId, id), gt(transactions.date, today)));
+  }
   await tx.update(transactions).set({ fixedCostId: null }).where(eq(transactions.fixedCostId, id));
   await tx.delete(fixedCosts).where(eq(fixedCosts.id, id));
 }
 
 /** 해지는 영구 삭제다(PRD 4.4, 2026-11-28 결정). 되돌리려면 항목을 다시 만든다 */
-export function deleteFixedCost(db: Db, id: number) {
-  return db.transaction(tx => removeFixedCost(tx, id));
+export function deleteFixedCost(db: Db, id: number, today: string) {
+  return db.transaction(tx => removeFixedCost(tx, id, today));
 }
 
 /** 산 결제가 취소된 할부는 남은 회차가 없어 지운다. 매달 내는 고정비는 한 번 취소돼도 남긴다 */
-export async function removeInstallment(db: Writer, id: number) {
+export async function removeInstallment(db: Writer, id: number, today: string) {
   const item = await db
     .select({ id: fixedCosts.id })
     .from(fixedCosts)
     .where(and(eq(fixedCosts.id, id), isNotNull(fixedCosts.installmentStart)))
     .get();
-  if (item) await removeFixedCost(db, id);
+  if (item) await removeFixedCost(db, id, today);
 }
 
 /** DB의 이름 고유 인덱스(0008)에 걸린 쓰기 오류인가. 화면은 "같은 이름이 있어요"로 알린다 */

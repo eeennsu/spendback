@@ -13,7 +13,12 @@ import { DEV_APP } from '../src/cards/parse';
 import type { Db } from '../src/db';
 import { addFixedCost, allFixedCosts } from '../src/db/lists';
 import { cardInbox } from '../src/db/schema';
-import { type TransactionInput, addTransaction, getTransaction } from '../src/db/transactions';
+import {
+  type TransactionInput,
+  addTransaction,
+  getTransaction,
+  transactionsBetween,
+} from '../src/db/transactions';
 import { fakeGenerate } from '../src/retro/fake';
 import { NarratorError } from '../src/retro/narrate';
 
@@ -349,7 +354,7 @@ describe('저장과 처리', () => {
     const id = await addTransaction(db, expense({ merchant: '스타벅스 역삼점' }));
     await syncInbox(db, [raw('취소 4,500원 10/03 14:30 스타벅스 역삼점')], NOW);
     const [item] = await rows(db);
-    await confirmCancel(db, item.id);
+    await confirmCancel(db, item.id, '2026-10-03');
     expect(await getTransaction(db, id)).toBeUndefined();
     expect((await rows(db))[0].status).toBe('done');
   });
@@ -368,9 +373,11 @@ describe('저장과 처리', () => {
     await syncInbox(db, [raw('취소 300,000원 10/03 19:10 하이마트')], NOW);
     const cancel = (await rows(db)).find(r => r.kind === 'cancel')!;
     expect(cancel.pairedTransactionId).toBe(id);
-    await confirmCancel(db, cancel.id);
+    await confirmCancel(db, cancel.id, '2026-10-03');
     expect(await getTransaction(db, id)).toBeUndefined();
     expect(await allFixedCosts(db)).toEqual([]);
+    // 아직 오지 않은 2·3회차도 함께 지운다(PRD 4.4)
+    expect(await transactionsBetween(db, '2026-10-01', '2026-12-31')).toEqual([]);
   });
 
   test('매달 내는 고정비는 한 번 취소돼도 숨기지 않는다', async () => {
@@ -388,7 +395,7 @@ describe('저장과 처리', () => {
       expense({ merchant: '넷플릭스', isFixed: true, fixedCostId: netflix.id }),
     );
     await syncInbox(db, [raw('취소 4,500원 10/03 14:30 넷플릭스')], NOW);
-    await confirmCancel(db, (await rows(db))[0].id);
+    await confirmCancel(db, (await rows(db))[0].id, '2026-10-03');
     expect(await allFixedCosts(db)).toMatchObject([{ name: '넷플릭스', hidden: false }]);
   });
 

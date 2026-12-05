@@ -15,7 +15,7 @@ import { amountText, editAmount } from '../domain/entry';
 import { installmentEnd } from '../domain/fixedCost';
 import { formatWon } from '../domain/format';
 import { render } from '../retro/render';
-import { mutate } from '../state/data';
+import { mutate, useToday } from '../state/data';
 import { PAYMENT_METHODS, useLists } from '../state/lists';
 import { FormFrame } from '../ui/keyboard';
 import { Choices } from '../ui/layout';
@@ -43,6 +43,7 @@ function Form({
   categories: Array<{ value: number; label: string }>;
 }) {
   const navigation = useNavigation();
+  const today = useToday();
   useLayoutEffect(() => {
     navigation.setOptions({ title: item ? '고정비 항목' : '고정비 항목 추가' });
   }, [navigation, item]);
@@ -97,7 +98,7 @@ function Form({
           text: '해지',
           style: 'destructive',
           onPress: () =>
-            void mutate(db => deleteFixedCost(db, item.id)).then(() => navigation.goBack()),
+            void mutate(db => deleteFixedCost(db, item.id, today)).then(() => navigation.goBack()),
         },
       ],
     );

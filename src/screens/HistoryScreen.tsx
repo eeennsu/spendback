@@ -262,6 +262,7 @@ export function HistoryScreen() {
             entry={item}
             category={category}
             glyphs={glyphs}
+            today={today}
             onPress={id => navigation.navigate('Entry', { transactionId: id })}
           />
         )}
@@ -420,17 +421,19 @@ function CategoryShare({
 
 /**
  * 날짜 머리 또는 거래 한 줄(DESIGN.md 4.4, 줄 모양은 MoneyRow). 아랫줄은 카테고리와 카드가 아닌 결제수단, 수입은 +와 brand
- * 글자, 고정비는 배지 하나
+ * 글자, 고정비는 배지 하나. 오늘 뒤의 날짜(미리 적은 지출, 할부의 남은 회차)는 글자를 흐리고 배지가 "예정"이다(PRD 4.4)
  */
 function HistoryItem({
   entry,
   category,
   glyphs,
+  today,
   onPress,
 }: {
   entry: Entry;
   category: (id: number) => string;
   glyphs: boolean;
+  today: string;
   onPress: (id: number) => void;
 }) {
   const item = entry.tx;
@@ -466,17 +469,14 @@ function HistoryItem({
     .filter(Boolean)
     .join(' · ');
   const income = item.type === 'income';
+  const planned = item.date > today;
+  const badge = planned ? '예정' : item.isFixed ? '고정비' : undefined;
   return (
     <MoneyRow
       inset='screen'
       dense
       // 아랫줄이 비면 빈 칸을 읽지 않는다("식비, , 지출")
-      label={[
-        title,
-        meta,
-        `${income ? '수입' : '지출'} ${formatWon(item.amount)}`,
-        item.isFixed ? '고정비' : '',
-      ]
+      label={[title, meta, `${income ? '수입' : '지출'} ${formatWon(item.amount)}`, badge ?? '']
         .filter(Boolean)
         .join(', ')}
       onPress={() => onPress(item.id)}
@@ -486,7 +486,8 @@ function HistoryItem({
       amount={income ? `+${formatWon(item.amount)}` : formatWon(item.amount)}
       income={income}
       meta={meta}
-      badge={item.isFixed ? '고정비' : undefined}
+      badge={badge}
+      muted={planned}
     />
   );
 }

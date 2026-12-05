@@ -252,15 +252,18 @@ export function dismissInbox(db: Db, id: number) {
   return updateInbox(db, id, { status: 'dismissed' });
 }
 
-/** 취소를 확인하면 짝지은 거래를 지운다. 할부로 산 결제면 할부 항목도 지운다. 사용자가 이미 지웠으면 처리만 한다 */
-export async function confirmCancel(db: Db, id: number) {
+/**
+ * 취소를 확인하면 짝지은 거래를 지운다. 할부로 산 결제면 할부 항목과 오늘 뒤의 회차도 지운다. 사용자가 이미 지웠으면
+ * 처리만 한다
+ */
+export async function confirmCancel(db: Db, id: number, today: string) {
   const row = await getInbox(db, id);
   const paired = row?.pairedTransactionId
     ? await getTransaction(db, row.pairedTransactionId)
     : undefined;
   await db.transaction(async tx => {
     if (paired) await deleteTransaction(tx, paired.id);
-    if (paired?.fixedCostId) await removeInstallment(tx, paired.fixedCostId);
+    if (paired?.fixedCostId) await removeInstallment(tx, paired.fixedCostId, today);
     await tx.update(cardInbox).set({ status: 'done' }).where(eq(cardInbox.id, id));
   });
 }

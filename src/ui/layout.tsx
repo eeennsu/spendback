@@ -142,12 +142,15 @@ export function MoneyRow({
   badge,
   dense = false,
   strong = false,
+  muted = false,
   checked,
 }: {
   label: string;
   onPress: () => void;
   checked?: boolean;
   strong?: boolean;
+  /** 아직 오지 않은 거래(예정). 제목과 금액을 muted 글자로 흐린다. 투명도가 아니라 대비를 지키는 글자색이다 */
+  muted?: boolean;
   inset?: 'card' | 'screen';
   glyphs: boolean;
   emoji: string | undefined;
@@ -167,11 +170,19 @@ export function MoneyRow({
       )}
       <Stack className='flex-1 gap-1'>
         <Stack direction='row' className='gap-3'>
-          <RNText numberOfLines={1} className='flex-1 font-sans text-md text-fg'>
+          <RNText
+            numberOfLines={1}
+            className={cn('flex-1 font-sans text-md', muted ? 'text-fg-muted' : 'text-fg')}
+          >
             {title}
           </RNText>
           <Text
-            className={cn('tabular-nums', income && 'text-fg-brand', strong && 'font-semibold')}
+            tone={muted ? 'muted' : undefined}
+            className={cn(
+              'tabular-nums',
+              income && !muted && 'text-fg-brand',
+              strong && 'font-semibold',
+            )}
           >
             {amount}
           </Text>

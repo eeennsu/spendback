@@ -16,6 +16,7 @@ import {
   allCategories,
   allFixedCosts,
   categoryNameTaken,
+  deleteFixedCost,
   isDuplicateName,
   setCategoryHidden,
 } from '../src/db/lists';
@@ -30,6 +31,7 @@ import {
   firstRecordDate,
   getTransaction,
   lastCategoryForMemo,
+  linkedPayments,
   memoSuggestions,
   lastRecordDate,
   recentExpenses,
@@ -226,11 +228,19 @@ describe('목록·예산·설정', () => {
     ]);
   });
 
-  test('할부는 고정비 항목과 1회차 거래를 함께 만든다. 나머지 원은 1회차에 붙는다(PRD 4.4)', async () => {
+  test('할부는 고정비 항목과 모든 회차 거래를 함께 만든다. 나머지 원은 1회차에 붙는다(PRD 4.4)', async () => {
     const db = testDb();
     const id = await addInstallment(
       db,
-      expense({ amount: 100000, date: '2026-10-17', categoryId: 5, memo: 'TV' }),
+      expense({
+        amount: 100000,
+        date: '2026-10-31',
+        categoryId: 5,
+        memo: 'TV',
+        reasonTagId: 2,
+        satisfaction: 'satisfied',
+        merchant: '하이마트',
+      }),
       { months: 3, name: 'TV' },
     );
     const [item] = await allFixedCosts(db);
@@ -238,18 +248,75 @@ describe('목록·예산·설정', () => {
       name: 'TV',
       amount: 33333,
       categoryId: 5,
-      dayOfMonth: 17,
+      dayOfMonth: 31,
       installmentMonths: 3,
       installmentTotal: 100000,
       installmentStart: '2026-10',
     });
     expect(await getTransaction(db, id)).toMatchObject({
       amount: 33334,
-      date: '2026-10-17',
+      date: '2026-10-31',
       isFixed: true,
       fixedCostId: item.id,
       memo: 'TV',
+      merchant: '하이마트',
     });
+    // 2회차부터는 각 달의 결제일(없으면 말일)에 월 납부액. 태깅과 카드 원문은 1회차에만 있다
+    const rounds = await filterTransactions(db, { from: '2026-11-01', to: '2026-12-31' });
+    expect(
+      rounds
+        .map(
+          ({ amount, date, isFixed, fixedCostId, memo, reasonTagId, satisfaction, merchant }) => ({
+            amount,
+            date,
+            isFixed,
+            fixedCostId,
+            memo,
+            reasonTagId,
+            satisfaction,
+            merchant,
+          }),
+        )
+        .sort((a, b) => a.date.localeCompare(b.date)),
+    ).toEqual(
+      ['2026-11-30', '2026-12-31'].map(date => ({
+        amount: 33333,
+        date,
+        isFixed: true,
+        fixedCostId: item.id,
+        memo: 'TV',
+        reasonTagId: null,
+        satisfaction: null,
+        merchant: null,
+      })),
+    );
+  });
+
+  test('할부를 해지하면 오늘 뒤의 회차 거래를 지우고 지난 회차는 연결만 끊는다(PRD 4.4)', async () => {
+    const db = testDb();
+    await addInstallment(db, expense({ amount: 90000, date: '2026-10-10', categoryId: 5 }), {
+      months: 3,
+      name: 'TV',
+    });
+    const [item] = await allFixedCosts(db);
+    await deleteFixedCost(db, item.id, '2026-11-10');
+    const left = await filterTransactions(db, { from: '2026-10-01', to: '2026-12-31' });
+    expect(left.map(tx => [tx.date, tx.isFixed, tx.fixedCostId]).sort()).toEqual([
+      ['2026-10-10', true, null],
+      ['2026-11-10', true, null],
+    ]);
+  });
+
+  test('할부 진행은 오늘까지 날짜의 연결된 거래로 센다', async () => {
+    const db = testDb();
+    await addInstallment(db, expense({ amount: 90000, date: '2026-10-10', categoryId: 5 }), {
+      months: 3,
+      name: 'TV',
+    });
+    const [item] = await allFixedCosts(db);
+    expect(await linkedPayments(db, [item.id], '2026-11-09')).toEqual([
+      { fixedCostId: item.id, amount: 30000 },
+    ]);
   });
 
   test('설정은 JSON으로 저장한다', async () => {
@@ -320,7 +387,8 @@ describe('백업', () => {
   test('내보낸 파일을 다른 기기에 가져오면 기록과 고정비 연결이 같다', async () => {
     const source = await filled();
     const backup = parseBackup(JSON.stringify(await exportBackup(source)));
-    expect(backupSummary(backup)).toEqual({ transactions: 4, fixedCosts: 2, retrospectives: 1 });
+    // 12개월 할부는 회차 거래 12개다
+    expect(backupSummary(backup)).toEqual({ transactions: 15, fixedCosts: 2, retrospectives: 1 });
     expect(backup.fixedCosts[1]).toMatchObject({
       installmentMonths: 12,
       installmentTotal: 1200000,

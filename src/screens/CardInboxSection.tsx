@@ -145,7 +145,7 @@ function InboxRow({
                   {
                     text: '지우기',
                     style: 'destructive',
-                    onPress: () => void mutate(db => confirmCancel(db, item.id)),
+                    onPress: () => void mutate(db => confirmCancel(db, item.id, today)),
                   },
                 ],
               )

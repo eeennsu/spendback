@@ -18,12 +18,13 @@ import { Empty, Row, ScreenScroll, Section } from '../ui/layout';
 export function FixedCostsScreen() {
   const navigation = useNavigation();
   const lists = useLists();
-  const month = useToday().slice(0, 7);
+  const today = useToday();
+  const month = today.slice(0, 7);
   const installmentIds = (lists?.fixedCosts ?? [])
     .filter(f => f.installmentMonths !== null)
     .map(f => f.id);
-  const payments = useQuery(`fixed:payments:${installmentIds.join(',')}`, db =>
-    linkedPayments(db, installmentIds),
+  const payments = useQuery(`fixed:payments:${installmentIds.join(',')}:${today}`, db =>
+    linkedPayments(db, installmentIds, today),
   );
   if (!lists || !payments) return null;
   // 결제일 순서로 둔다. 홈의 미기록 줄과 같은 순서다(DESIGN.md 4.2)

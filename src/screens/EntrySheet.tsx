@@ -365,7 +365,7 @@ function EntryForm({
     dateChoice === 'today' ? '오늘' : dateChoice === 'yesterday' ? '어제' : otherLabel;
   const ready =
     installment && months
-      ? `${months}개월 할부로 ${dateText} 1회차를 저장해요 · 매달 ${formatWon(splitInstallment(Number(values.amount), months).monthly)}`
+      ? `${months}개월 할부로 ${dateText}부터 ${months}회를 저장해요 · 매달 ${formatWon(splitInstallment(Number(values.amount), months).monthly)}`
       : `${dateText} 날짜로 저장해요`;
   const status = failed || (missing !== '' ? missing : ready);
 
